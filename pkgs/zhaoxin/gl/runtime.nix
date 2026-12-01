@@ -19,9 +19,6 @@
 #                        working compatibility path.
 #   libzx-egl-guard.so   reports no EGL_BUFFER_AGE_EXT, which avoids the
 #                        vendor buffer-age path that crashes Mutter.
-#   libzx-gsk-fix.so     rewrites GSK's Rect/RoundedRect array types into
-#                        structs; the vendor GLSL compiler rejects array
-#                        return/parameter types.
 #   libzx-exec-clean.so  strips the vendor env for child processes.
 #   lib/dri/zx_vndri.so  the vendor DRI driver.
 stdenv.mkDerivation {
@@ -42,8 +39,6 @@ stdenv.mkDerivation {
       ${./src/hide-gbm-modifiers2.c} -ldl
     gcc -O2 -fPIC -shared -o $out/lib/libzx-egl-guard.so \
       ${./src/egl-guard.c} -ldl
-    gcc -O2 -fPIC -shared -o $out/lib/libzx-gsk-fix.so \
-      ${./src/zx-gsk-shader-fix.c} -ldl
     gcc -O2 -fPIC -shared -o $out/lib/libzx-exec-clean.so \
       ${./src/exec-clean.c} -ldl
 
@@ -65,7 +60,7 @@ stdenv.mkDerivation {
 
     cat > $out/bin/zhaoxin-gl-env <<EOF
     #!/bin/sh
-    export LD_PRELOAD=$out/lib/libzx-gsk-fix.so:$out/lib/libzx-hide.so:$out/lib/libzx-egl-guard.so:$out/lib/libzx-exec-clean.so
+    export LD_PRELOAD=$out/lib/libzx-hide.so:$out/lib/libzx-egl-guard.so:$out/lib/libzx-exec-clean.so
     export LD_LIBRARY_PATH=$out/lib:${vendorGl}/lib''${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}
     export __EGL_VENDOR_LIBRARY_FILENAMES=$out/share/glvnd/egl_vendor.d/10_zx.json
     export LIBGL_DRIVERS_PATH=$out/lib/dri''${LIBGL_DRIVERS_PATH:+:\$LIBGL_DRIVERS_PATH}

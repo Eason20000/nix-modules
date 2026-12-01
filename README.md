@@ -150,13 +150,12 @@ revert to `/etc/xdg/monitors.xml` on reboot.
   vendor file stays in the search list as a software fallback.
 
 The GL runtime (`pkgs.zhaoxin-gl-runtime`) carries the vendor EGL JSON, a
-Mesa 21 `libgbm`, and five preloaded shims: glapi forwarding, the
-`gbm_bo_create_with_modifiers2` dlsym filter, the EGL buffer-age guard, the
-child-process env cleaner, and `libzx-gsk-fix.so`. The last one rewrites
-GSK's `Rect`/`RoundedRect` shader types to structs: the vendor GLSL compiler
-rejects arrays as function return/parameter types, which otherwise leaves
-GTK4 windows as colour blocks. Set `gl.gskRenderer = "cairo"` to bypass the
-GSK GL renderer instead.
+Mesa 21 `libgbm`, and four preloaded shims: glapi forwarding, the
+`gbm_bo_create_with_modifiers2` dlsym filter, the EGL buffer-age guard, and
+the child-process env cleaner. GSK's GL renderer misrenders on the vendor
+driver, so `gl.gskRenderer` defaults to `"cairo"`: GTK4 apps render on the
+CPU while the shell and other GLES2 apps keep the vendor GL. Set it to `null`
+to leave GSK on its GL renderer (not recommended).
 
 Use `zhaoxin-gl-env <command>` for testing outside a graphical session
 (for example `zhaoxin-gl-env mutter --headless --virtual-monitor 800x600`).

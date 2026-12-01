@@ -135,12 +135,10 @@ libraries and the DRI driver), `zhaoxin-mesa21-gbm` (Mesa 21 `libgbm`) and
 user session including the GDM greeter. Keep Mesa's `50_mesa.json` after the
 vendor JSON so glvnd can fall back.
 
-`libzx-gsk-fix.so` rewrites GSK's `Rect`/`RoundedRect` array types to structs
-while GTK loads them from its GResource bundle. The vendor GLSL compiler
-rejects arrays as function return/parameter types; without the shim GTK4
-renders colour blocks. Prefer the real fix (structs in GTK's
-`gsk/gpu/shaders/rect.glsl`/`roundedrect.glsl`) once a patched GTK is
-available, and drop the shim then.
+`gl.gskRenderer` defaults to `"cairo"`: GSK's GL renderer still misrenders on
+the vendor driver, while the Cairo renderer is correct. Do not remove the
+default without checking Text Editor and Nautilus; the shell and other GLES2
+apps keep the vendor GL either way.
 
 ## Local files
 
