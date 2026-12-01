@@ -46,6 +46,15 @@ in
         debSrc = zhaoxinKX6000Deb;
       };
 
+      zhaoxin-gl-vendor = final.callPackage ./zhaoxin/gl/vendor.nix {
+        debSrc = zhaoxinKX6000Deb;
+      };
+      zhaoxin-mesa21-gbm = final.callPackage ./zhaoxin/gl/mesa21-gbm.nix { };
+      zhaoxin-gl-runtime = final.callPackage ./zhaoxin/gl/runtime.nix {
+        vendorGl = final.zhaoxin-gl-vendor;
+        mesa21-gbm = final.zhaoxin-mesa21-gbm;
+      };
+
       linuxPackages = prev.linuxPackages.extend (
         lpFinal: lpPrev: {
           zhaoxin = lpFinal.callPackage ./zhaoxin/kernel-module {

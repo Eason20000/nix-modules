@@ -1,16 +1,22 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ config, lib, pkgs, ... }:
 
 let
   cfg = config.my.nixos.hardware.zhaoxin;
 in
 {
   options.my.nixos.hardware.zhaoxin = {
-    enable = lib.mkEnableOption "";
+    enable = lib.mkEnableOption "the Zhaoxin C-960 kernel driver";
+
+    vaapi.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Install the vendor VA-API backend (`zx_drv_video.so`) and select it
+        with `LIBVA_DRIVER_NAME=zx`. This only covers hardware decode and
+        encode; 3D stays on Mesa unless {option}`my.nixos.hardware.zhaoxin.gl.enable`
+        is set.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -25,15 +31,13 @@ in
       options zx_core zx_freezable_patch=2 zx_hotplug_polling_enable=1 zx_vesa_tempbuffer_enable=1 zx_recovery_enable=1 zx_pwm_mode=2 zx_force_3dblt=1
     '';
 
-    # Only the VA-API backend is shipped (see pkgs/zhaoxin/userspace.nix).
-    # Display goes through KMS + the modesetting X driver, 3D through
-    # Mesa llvmpipe. The vendor GL stack is intentionally not installed.
-    hardware.graphics.extraPackages = [ pkgs.zhaoxin-userspace-driver ];
+    hardware.graphics.extraPackages = lib.mkIf cfg.vaapi.enable [
+      pkgs.zhaoxin-userspace-driver
+    ];
 
-    environment.variables = {
+    environment.variables = lib.mkIf cfg.vaapi.enable {
       # VA-API: libva scans /run/opengl-driver/lib/dri/*_drv_video.so
       LIBVA_DRIVER_NAME = "zx";
     };
   };
-
 }
