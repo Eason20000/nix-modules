@@ -135,6 +135,32 @@ the rename replaces the link with a file in the ephemeral root and the change
 is lost on reboot. Layout changes made in GNOME Settings are session only and
 revert to `/etc/xdg/monitors.xml` on reboot.
 
+## Zhaoxin C-960
+
+`my.nixos.hardware.zhaoxin` wraps the vendor driver:
+
+- `enable` installs the `zx`/`zx_core` kernel modules with the vendor
+  modprobe options.
+- `vaapi.enable` (default `true`) installs the VA-API backend
+  (`zx_drv_video.so`) and sets `LIBVA_DRIVER_NAME=zx`.
+- `gl.enable` installs the vendor EGL/GLES stack for the whole session and
+  writes `/etc/environment.d/10-zhaoxin-gl.conf`. The systemd user manager
+  reads that file, so every user session gets the stack, including the GDM
+  greeter. It implies `enable` and `hardware.graphics.enable`; Mesa's glvnd
+  vendor file stays in the search list as a software fallback.
+
+The GL runtime (`pkgs.zhaoxin-gl-runtime`) carries the vendor EGL JSON, a
+Mesa 21 `libgbm`, and five preloaded shims: glapi forwarding, the
+`gbm_bo_create_with_modifiers2` dlsym filter, the EGL buffer-age guard, the
+child-process env cleaner, and `libzx-gsk-fix.so`. The last one rewrites
+GSK's `Rect`/`RoundedRect` shader types to structs: the vendor GLSL compiler
+rejects arrays as function return/parameter types, which otherwise leaves
+GTK4 windows as colour blocks. Set `gl.gskRenderer = "cairo"` to bypass the
+GSK GL renderer instead.
+
+Use `zhaoxin-gl-env <command>` for testing outside a graphical session
+(for example `zhaoxin-gl-env mutter --headless --virtual-monitor 800x600`).
+
 ## Packages requiring local files
 
 Some packages use `requireFile` and therefore need local files at build time:

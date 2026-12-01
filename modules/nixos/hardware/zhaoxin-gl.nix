@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.my.nixos.hardware.zhaoxin.gl;
@@ -54,7 +59,9 @@ in
     extraVariables = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };
-      example = { MESA_LOADER_DRIVER_OVERRIDE = "zx"; };
+      example = {
+        MESA_LOADER_DRIVER_OVERRIDE = "zx";
+      };
       description = "Extra `KEY=value` entries appended to the environment.d file";
     };
   };

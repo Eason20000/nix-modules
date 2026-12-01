@@ -124,6 +124,24 @@ directly.
 No CI, tests, devShell, or flake checks. Verify by building a consuming host;
 `nix flake show` only checks the output shape.
 
+## Zhaoxin GL stack
+
+`pkgs/zhaoxin/gl/` provides `zhaoxin-gl-vendor` (unpacked EGL/GLX/glapi
+libraries and the DRI driver), `zhaoxin-mesa21-gbm` (Mesa 21 `libgbm`) and
+`zhaoxin-gl-runtime` (the shims and `zhaoxin-gl-env`).
+`modules/nixos/hardware/zhaoxin-gl.nix` wires them through
+`my.nixos.hardware.zhaoxin.gl.*` and writes
+`/etc/environment.d/10-zhaoxin-gl.conf`, so the stack covers every systemd
+user session including the GDM greeter. Keep Mesa's `50_mesa.json` after the
+vendor JSON so glvnd can fall back.
+
+`libzx-gsk-fix.so` rewrites GSK's `Rect`/`RoundedRect` array types to structs
+while GTK loads them from its GResource bundle. The vendor GLSL compiler
+rejects arrays as function return/parameter types; without the shim GTK4
+renders colour blocks. Prefer the real fix (structs in GTK's
+`gsk/gpu/shaders/rect.glsl`/`roundedrect.glsl`) once a patched GTK is
+available, and drop the shim then.
+
 ## Local files
 
 `pkgs/zhaoxin` and `modules/nixos/mcc-netboot.nix` use `requireFile`. They only
