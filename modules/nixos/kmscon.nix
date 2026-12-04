@@ -16,11 +16,6 @@ in
     enable = lib.mkEnableOption "" // {
       default = true;
     };
-    mode = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "1024x768";
-    };
     dpi = lib.mkOption {
       type = lib.types.int;
       default = 96;
@@ -28,14 +23,15 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    fonts.packages = [ pkgs.unifont ];
+    fonts.packages = [ pkgs.nerd-fonts.adwaita-mono ];
 
     services.kmscon = {
       enable = true;
       config = {
         term = "xterm-direct";
-        font-name = "Unifont";
+        font-name = "AdwaitaMono Nerd Font";
         font-size = font-size;
+        hwaccel = lib.mkDefault config.hardware.graphics.enable;
         palette = "custom";
         palette-black = "36,31,49";
         palette-red = "192,28,40";
@@ -60,8 +56,7 @@ in
         xkb-repeat-rate = 32;
         multi-monitor = "largest";
         dpms-timeout = 300;
-      }
-      // lib.optionalAttrs (cfg.mode != null) { mode = cfg.mode; };
+      };
     };
 
   };

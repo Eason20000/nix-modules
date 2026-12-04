@@ -107,6 +107,35 @@ mount, and replaces an impermanence symlink with a regular file in the ephemeral
 root. `/etc/xdg/monitors.xml` is read-only from Mutter's point of view and
 therefore safe.
 
+## kmscon console
+
+`my.nixos.kmscon` is enabled by default; hosts without a display set
+`my.nixos.kmscon.enable = false`. It writes `services.kmscon.config`, the RFC42
+freeform API: `services.kmscon.fonts`, `extraConfig` and `hwRender` no longer
+exist, and `term` is now a key inside `config`.
+
+`dpi` becomes `font-size` through `floor(11/72 * dpi + 0.5)`, because kmscon 10
+removed `font-dpi` and redefined `font-size` as the cell height in pixels. Do
+not switch to `font-size = 0`: that enables kmscon's auto sizing
+(`terminal_get_auto_font_size()` in `src/terminal.c`), which targets ~120
+columns and at least 40 rows and ignores physical DPI, so a 4K panel gets a
+54px cell. Any font zoom also leaves that mode for good.
+
+`font-name` stays a single family. kmscon 10 resolves missing glyphs per glyph
+against fontconfig's sorted set (`find_fallback()` in
+`src/font/font_freetype.c`), so CJK text and Nerd Font icons need no fallback
+list. The module only has to install the family; nixpkgs force-installs
+`hack-font` as a monospace fallback on top, and `noto-fonts-cjk-sans` comes from
+`my.nixos.desktop`.
+
+`hwaccel` is `lib.mkDefault config.hardware.graphics.enable`, which matches the
+nixpkgs assertion that hardware acceleration requires
+`hardware.graphics.enable` and keeps it off on headless hosts. A host can set
+the key to `false` directly to opt out of the GL renderer.
+
+There is no `mode` option: kmscon 10.1 made `mode` repeatable and per monitor,
+and the freeform attribute set cannot express repeated keys.
+
 ## Required consumer inputs
 
 The modules reference the consumer's `inputs` for `home-manager`,

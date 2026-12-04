@@ -135,6 +135,26 @@ the rename replaces the link with a file in the ephemeral root and the change
 is lost on reboot. Layout changes made in GNOME Settings are session only and
 revert to `/etc/xdg/monitors.xml` on reboot.
 
+## kmscon console
+
+`my.nixos.kmscon` configures the console and is enabled by default. Hosts
+without a display must set `my.nixos.kmscon.enable = false`.
+
+`dpi` is converted to `font-size` (cell height in pixels) with
+`floor(11/72 * dpi + 0.5)`, since kmscon 10 dropped `font-dpi`. Setting
+`font-size = 0` selects kmscon's auto sizing instead, which targets ~120 columns
+and at least 40 rows and ignores physical DPI, so a 4K panel gets a 54px cell.
+
+`font-name` is a single family: kmscon 10 falls back per glyph through
+fontconfig, so CJK text and Nerd Font icons need no fallback list. The module
+installs `nerd-fonts.adwaita-mono`; CJK coverage comes from
+`noto-fonts-cjk-sans`, which `my.nixos.desktop` adds.
+
+`hwaccel` defaults to `hardware.graphics.enable`, so it is off on headless
+hosts. A host can set `services.kmscon.config.hwaccel = false` to opt out of
+the GL renderer. Per-monitor `mode` cannot be expressed through the Nix option,
+so the module does not expose one.
+
 ## Zhaoxin C-960
 
 `my.nixos.hardware.zhaoxin` wraps the vendor driver:
