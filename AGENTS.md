@@ -158,16 +158,20 @@ No CI, tests, devShell, or flake checks. Verify by building a consuming host;
 `pkgs/zhaoxin/gl/` provides `zhaoxin-gl-vendor` (unpacked EGL/GLX/glapi
 libraries and the DRI driver), `zhaoxin-mesa21-gbm` (Mesa 21 `libgbm`) and
 `zhaoxin-gl-runtime` (the shims and `zhaoxin-gl-env`).
-`modules/nixos/hardware/zhaoxin-gl.nix` wires them through
-`my.nixos.hardware.zhaoxin.gl.*` and writes
-`/etc/environment.d/10-zhaoxin-gl.conf`, so the stack covers every systemd
-user session including the GDM greeter. Keep Mesa's `50_mesa.json` after the
-vendor JSON so glvnd can fall back.
+`modules/nixos/hardware/zhaoxin.nix` owns the only switch,
+`my.nixos.hardware.zhaoxin.enable`, and installs the kernel modules, VA-API and
+the GL stack together. It writes `/etc/environment.d/10-zhaoxin-gl.conf` for
+user sessions and the same environment onto the `kmsconvt@` unit, because
+system services never read `environment.d`. That unit block only exists when
+`services.kmscon` is enabled with `hwaccel` on: kmscon's `drm3d` backend is the
+only consumer, and the `libzx-hide` preload must not reach a process that keeps
+hardware acceleration off. Keep Mesa's `50_mesa.json` after the vendor JSON so
+glvnd can fall back.
 
-`gl.gskRenderer` defaults to `"cairo"`: GSK's GL renderer still misrenders on
-the vendor driver, while the Cairo renderer is correct. Do not remove the
-default without checking Text Editor and Nautilus; the shell and other GLES2
-apps keep the vendor GL either way.
+`GSK_RENDERER=cairo` is hardcoded: GSK's GL renderer still misrenders on the
+vendor driver, while the Cairo renderer is correct. Do not remove it without
+checking Text Editor and Nautilus; the shell and other GLES2 apps keep the
+vendor GL either way. Override it per command to test.
 
 ## Local files
 

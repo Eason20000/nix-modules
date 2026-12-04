@@ -157,28 +157,29 @@ so the module does not expose one.
 
 ## Zhaoxin C-960
 
-`my.nixos.hardware.zhaoxin` wraps the vendor driver:
+`my.nixos.hardware.zhaoxin.enable` installs the full vendor stack; it has no
+sub-switches:
 
-- `enable` installs the `zx`/`zx_core` kernel modules with the vendor
-  modprobe options.
-- `vaapi.enable` (default `true`) installs the VA-API backend
-  (`zx_drv_video.so`) and sets `LIBVA_DRIVER_NAME=zx`.
-- `gl.enable` installs the vendor EGL/GLES stack for the whole session and
-  writes `/etc/environment.d/10-zhaoxin-gl.conf`. The systemd user manager
-  reads that file, so every user session gets the stack, including the GDM
-  greeter. It implies `enable` and `hardware.graphics.enable`; Mesa's glvnd
-  vendor file stays in the search list as a software fallback.
+- the `zx`/`zx_core` kernel modules with the vendor modprobe options;
+- the VA-API backend (`zx_drv_video.so`) with `LIBVA_DRIVER_NAME=zx`;
+- the vendor EGL/GLES stack, which implies `hardware.graphics.enable`;
+- `/etc/environment.d/10-zhaoxin-gl.conf`, read by the systemd user manager,
+  so every user session gets the stack, the GDM greeter included. Mesa's
+  `50_mesa.json` stays after the vendor JSON as the glvnd fallback;
+- the same environment on the `kmsconvt@` unit, because system services do not
+  read `environment.d`. The child-env cleaner keeps the vendor stack out of the
+  login session that kmscon spawns;
+- `GSK_RENDERER=cairo`: GSK's GL renderer misrenders on the vendor driver, so
+  GTK4 renders on the CPU while the shell and other GLES2 apps keep the vendor
+  GL. Override it per command (`GSK_RENDERER=gl <command>`) to test.
 
-The GL runtime (`pkgs.zhaoxin-gl-runtime`) carries the vendor EGL JSON, a
-Mesa 21 `libgbm`, and four preloaded shims: glapi forwarding, the
-`gbm_bo_create_with_modifiers2` dlsym filter, the EGL buffer-age guard, and
-the child-process env cleaner. GSK's GL renderer misrenders on the vendor
-driver, so `gl.gskRenderer` defaults to `"cairo"`: GTK4 apps render on the
-CPU while the shell and other GLES2 apps keep the vendor GL. Set it to `null`
-to leave GSK on its GL renderer (not recommended).
+The runtime (`pkgs.zhaoxin-gl-runtime`) carries the vendor EGL JSON, a Mesa 21
+`libgbm`, and four preloaded shims: glapi forwarding, the
+`gbm_bo_create_with_modifiers2` dlsym filter, the EGL buffer-age guard, and the
+child-env cleaner.
 
-Use `zhaoxin-gl-env <command>` for testing outside a graphical session
-(for example `zhaoxin-gl-env mutter --headless --virtual-monitor 800x600`).
+Use `zhaoxin-gl-env <command>` outside a graphical session (for example
+`zhaoxin-gl-env mutter --headless --virtual-monitor 800x600`).
 
 ## Packages requiring local files
 
