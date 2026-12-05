@@ -48,8 +48,9 @@ in
         enable = true;
         settings = {
           models-max = cfg.modelsMax;
-          # Router mode uses this port; remove the override when
-          # https://github.com/ggml-org/llama.cpp/issues/26116 lands.
+          # Router mode listens on this fixed port. Upstream issue #26116
+          # ("allow llama serve -hf to start a router") was closed as
+          # not planned, so the override is permanent.
           port = 9931;
         };
       };
