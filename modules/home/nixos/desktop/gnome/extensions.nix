@@ -58,22 +58,6 @@ in
       refresh-interval = lib.gvariant.mkUint32 20;
     };
 
-    "org/gnome/shell/extensions/blur-my-shell/panel" = {
-      override-background-dynamically = true;
-    };
-
-    "org/gnome/shell/extensions/blur-my-shell/appfolder" = {
-      style-dialogs = 2;
-    };
-
-    "org/gnome/shell/extensions/blur-my-shell/dash-to-dock" = {
-      style-dash-to-dock = 1;
-    };
-
-    "org/gnome/shell/extensions/blur-my-shell/hacks-level" = {
-      hacks-level = 0;
-    };
-
     "org/gnome/shell/extensions/system-monitor" = {
       show-swap = false;
     };
