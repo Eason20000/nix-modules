@@ -39,8 +39,6 @@ in
         enable = true;
         autoSuspend = false;
       };
-      # nixpkgs enables the RDP daemon by default with GNOME; we do not use it.
-      gnome.gnome-remote-desktop.enable = lib.mkForce false;
     };
 
     services.gnome.gnome-software.enable = lib.mkForce false;
