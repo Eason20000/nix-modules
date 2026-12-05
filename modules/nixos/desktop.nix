@@ -39,7 +39,6 @@ in
         enable = true;
         autoSuspend = false;
       };
-      gnome.gnome-remote-desktop.enable = true;
     };
 
     services.gnome.gnome-software.enable = lib.mkForce false;
