@@ -8,6 +8,7 @@ let
   cfg = config.my.nixos.tailnet;
 
   upFlags = [
+    "--reset"
     "--login-server=${cfg.loginServer}"
   ]
   ++ lib.optional (

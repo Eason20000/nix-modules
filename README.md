@@ -87,10 +87,11 @@ generated policy file.
 - `my.nixos.tailnet` runs the Tailscale client against a self-hosted control
   server (`loginServer`) and registers with an `authKeyFile`. The preauth key
   must carry the node's tags: Headscale 0.29 rejects `--advertise-tags` for
-  preauth-key registration. The module accepts subnet routes and trusts
-  `tailscale0` in the host firewall. It does not enable Tailscale SSH. Routing
-  features, firewall opening, and advertised routes are internal plumbing set
-  by `my.nixos.lanGateway`.
+  preauth-key registration. The module accepts subnet routes, trusts
+  `tailscale0` in the host firewall, and passes `--reset` so stale prefs cannot
+  block registration. It does not enable Tailscale SSH. Routing features,
+  firewall opening, and advertised routes are internal plumbing set by
+  `my.nixos.lanGateway`.
 - `my.nixos.headscale` runs Headscale on 8443 with an embedded DERP region,
   MagicDNS, optional extra records, and an optional policy file. It issues and
   renews its own DNS-01 certificate through `security.acme` using
