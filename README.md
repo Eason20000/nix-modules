@@ -64,9 +64,8 @@ consuming flake must provide:
 ```
 
 The consuming host must set the required `my.nixos.base` options and connect any
-secret files itself. For example, `my.nixos.ssh.reverseProxy.identityFile`,
-`my.nixos.buildMachine.sshKeyFile`, and
-`my.nixos.remoteDiskUnlock.tunnelKeyFile` are paths supplied by the consumer.
+secret files itself. For example, `my.nixos.buildMachine.sshKeyFile` is a path
+supplied by the consumer.
 
 ## Secrets
 
@@ -74,9 +73,8 @@ This repository does not depend on `sops-nix`, does not contain `.sops.yaml`,
 and does not reference a `secrets/` directory. Modules accept paths or values
 through options; encrypted-file handling belongs to the consumer.
 
-`modules/nixos/remote-disk-unlock.nix` still uses the generic
-`boot.initrd.secrets` NixOS option to mount a key into the initrd. The
-destination path is configurable via `my.nixos.remoteDiskUnlock.tunnelKeyPath`.
+`modules/nixos/remote-disk-unlock.nix` configures the initrd network and sshd;
+the consumer supplies `hostKeys` through `my.nixos.remoteDiskUnlock.hostKeys`.
 
 ## Network
 

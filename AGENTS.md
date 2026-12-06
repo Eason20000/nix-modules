@@ -97,10 +97,10 @@ This repository must remain completely decoupled from secrets:
 - No `.sops.yaml`, `secrets/` directory, or encrypted files.
 - No hardcoded secret paths or secret values.
 - Modules may accept paths/values through options (for example
-  `sshKeyFile`, `identityFile`, `tunnelKeyFile`); the consumer wires SOPS.
+  `sshKeyFile`, `hostKeys`); the consumer wires SOPS.
 
-`boot.initrd.secrets` in `remote-disk-unlock.nix` is a generic NixOS option and
-is not SOPS coupling.
+`hostKeys` in `remote-disk-unlock.nix` is a generic path list and is not SOPS
+coupling.
 
 ## Boot workarounds
 
