@@ -10,11 +10,6 @@ let
   upFlags = [
     "--login-server=${cfg.loginServer}"
   ]
-  ++
-    lib.optional (cfg.tags != [ ] || cfg.router)
-      "--advertise-tags=${
-        lib.concatStringsSep "," (lib.unique (cfg.tags ++ lib.optionals cfg.router [ "tag:router" ]))
-      }"
   ++ lib.optional (
     cfg.advertiseRoutes != [ ]
   ) "--advertise-routes=${lib.concatStringsSep "," (lib.unique cfg.advertiseRoutes)}";
@@ -39,28 +34,13 @@ in
       default = null;
       description = ''
         File containing a pre-authorization key. Required: declarative hosts
-        must not depend on an interactive login. The consuming configuration
-        supplies the file (for example from sops).
-      '';
-    };
-
-    tags = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ "tag:infra" ];
-      description = ''
-        Tags advertised at registration. Every entry must start with `tag:`.
-        The default marks the host as infrastructure; `my.nixos.lanGateway`
-        appends `tag:router`.
+        must not depend on an interactive login. Headscale rejects
+        `--advertise-tags` for preauth-key registration, so the key itself
+        must carry the node's tags (`headscale preauthkeys create --tags ...`).
       '';
     };
 
     # Internal plumbing. Set by my.nixos.lanGateway; not part of the host API.
-    router = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      internal = true;
-    };
-
     acceptRoutes = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -95,10 +75,6 @@ in
       {
         assertion = cfg.authKeyFile != null;
         message = "my.nixos.tailnet.authKeyFile must be set for declarative registration.";
-      }
-      {
-        assertion = lib.all (tag: lib.hasPrefix "tag:" tag) cfg.tags;
-        message = "my.nixos.tailnet.tags entries must start with `tag:`.";
       }
     ];
 

@@ -33,7 +33,6 @@ in
     ];
 
     my.nixos.tailnet = {
-      router = lib.mkForce true;
       advertiseRoutes = lib.mkAfter cfg.routes;
       useRoutingFeatures = lib.mkForce "server";
       openFirewall = lib.mkForce true;
