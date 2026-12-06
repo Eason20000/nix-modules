@@ -106,6 +106,12 @@ generated policy file.
   `grants`/`acls` section means allow all). `my.lib.lanAddress` and
   `my.lib.rduPort` extract a host's LAN address and initrd SSH port.
 
+`my.home.ssh` generates OpenSSH `Host` blocks for every NixOS host with
+`my.nixos.tailnet.enable`, using `my.home.ssh.domain` as the MagicDNS suffix.
+Each host gets both its full name and a short alias (the `ESN20-` prefix is
+dropped); `<alias>.rdu` points at the LAN address and the initrd SSH port for
+remote unlock.
+
 The desktop firewall surface is limited to sshd and mDNS. Keep it that way when
 adding desktop services.
 
