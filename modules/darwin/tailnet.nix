@@ -31,7 +31,7 @@ let
 
       for _ in {1..90}; do
         if [ -s "$key" ] && tailscale status --json >/dev/null 2>&1; then
-          if tailscale up ${lib.escapeShellArgs upFlags} --auth-key="file:$key"; then
+          if timeout 120 tailscale up ${lib.escapeShellArgs upFlags} --auth-key="file:$key"; then
             exit 0
           fi
         fi
