@@ -13,7 +13,6 @@ let
     desktop-lyric
     removable-drive-menu
     clipboard-history
-    gsconnect
     system-monitor
     windownavigator
     power-off-options
