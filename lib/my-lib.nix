@@ -63,9 +63,12 @@ rec {
   lanAddress =
     osConfig:
     let
-      address = osConfig.my.nixos.staticIpv4.address or null;
+      cfg = osConfig.my.nixos.staticIpv4 or { };
     in
-    if address == null then null else lib.head (lib.splitString "/" address);
+    if (cfg.enable or false) && (cfg.address or null) != null then
+      lib.head (lib.splitString "/" cfg.address)
+    else
+      null;
 
   # Initrd SSH port used by my.nixos.remoteDiskUnlock, or null when the
   # module is not enabled.
