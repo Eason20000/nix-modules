@@ -80,21 +80,27 @@ destination path is configurable via `my.nixos.remoteDiskUnlock.tunnelKeyPath`.
 
 ## Network
 
-The network modules are deliberately policy-free: the consumer supplies the
-control-server URL, node tags, routes, and the generated policy file.
+The network modules keep deployment policy out of the public repository: the
+consumer supplies the control-server URL, auth key, ACME provider, and the
+generated policy file.
 
 - `my.nixos.tailnet` runs the Tailscale client against a self-hosted control
-  server (`loginServer`), registers with an `authKeyFile`, advertises tags and
-  `/32` routes, optionally accepts subnet routes, and can enable Tailscale SSH.
-  It requires an auth key; do not rely on interactive login for declarative
-  hosts.
-- `my.nixos.headscale` wraps `services.headscale` with TLS certificate paths,
-  an embedded DERP region, MagicDNS, optional extra records, an optional policy
-  path, and a firewall allow-list. It never fetches the upstream DERP map:
+  server (`loginServer`) and registers with an `authKeyFile`. Tags default to
+  `tag:infra`; the module accepts subnet routes and trusts `tailscale0` in the
+  host firewall. It does not enable Tailscale SSH. Routing features, firewall
+  opening, and advertised routes are internal plumbing set by
+  `my.nixos.lanGateway`.
+- `my.nixos.headscale` runs Headscale on 8443 with an embedded DERP region,
+  MagicDNS, optional extra records, and an optional policy file. It issues and
+  renews its own DNS-01 certificate through `security.acme` using
+  `acme.dnsProvider` and `acme.environmentFile`; the consumer must set
+  `security.acme.acceptTerms`. Certificate paths, group, reload, DERP, and the
+  firewall allow-list are internal. It never fetches the upstream DERP map:
   `derp.urls` is always empty.
-- `my.nixos.lanGateway` turns a tailnet node into a subnet router for `/32`
-  routes. Prefer individual `/32` entries over a whole LAN; the router is tagged
-  so `autoApprovers` can approve its routes.
+- `my.nixos.lanGateway` turns a tailnet node into a subnet router. The consumer
+  generates individual `/32` routes; the module adds `tag:router`, enables
+  forwarding and the WireGuard port, and relies on the policy `autoApprovers`.
+  Prefer `/32` entries over a whole LAN.
 - `my.lib.mkHeadscalePolicy` builds a policy document from structured inputs.
   `grants` is always emitted (an empty list means deny all; an omitted
   `grants`/`acls` section means allow all). `my.lib.lanAddress` and

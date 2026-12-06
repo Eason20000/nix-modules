@@ -11,23 +11,12 @@ in
   options.my.nixos.lanGateway = {
     enable = lib.mkEnableOption "Tailscale subnet router for LAN services";
 
+    # Internal plumbing: the consuming configuration generates the /32s and
+    # sets them from the private edge registry.
     routes = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      example = [ "192.168.1.10/32" ];
-      description = ''
-        Subnet routes to advertise. Use /32 entries for individual services
-        so the tailnet cannot reach the rest of the LAN.
-      '';
-    };
-
-    tags = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ "tag:router" ];
-      description = ''
-        Tags advertised at registration. Keep the router tagged so the policy
-        can auto-approve its routes with `autoApprovers`.
-      '';
+      internal = true;
     };
   };
 
@@ -44,9 +33,10 @@ in
     ];
 
     my.nixos.tailnet = {
-      tags = lib.mkAfter cfg.tags;
+      tags = lib.mkAfter [ "tag:router" ];
       advertiseRoutes = lib.mkAfter cfg.routes;
       useRoutingFeatures = lib.mkForce "server";
+      openFirewall = lib.mkForce true;
     };
   };
 }
