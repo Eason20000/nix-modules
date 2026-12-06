@@ -44,7 +44,9 @@ keep the public surface small:
   `RouteAll`, so the flag must be applied during registration, not only by the
   set-flags unit. It trusts `tailscale0` in the host firewall and does not
   enable Tailscale SSH. Do not bind services to a hardcoded tailnet IP: the
-  address is assigned at registration.
+  address is assigned at registration. It persists `/var/lib/tailscale`: the
+  machine key lives there, so without it an impermanent host registers as a new
+  node after every reboot.
 - `headscale.nix` must keep `derp.urls = []`. Fetching the upstream DERP map
   reintroduces an external dependency and a startup failure when it is
   unreachable. The embedded DERP region replaces it.

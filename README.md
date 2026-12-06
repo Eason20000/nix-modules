@@ -99,7 +99,9 @@ generated policy file.
   stale prefs cannot block registration. `--accept-routes` is part of the `up`
   flags as well as the set flags, because `up --reset` clears `RouteAll` and a
   re-registration would otherwise drop accepted routes until the set-flags unit
-  runs again. It does not enable Tailscale SSH.
+  runs again. It persists `/var/lib/tailscale`, so an impermanent host keeps its
+  node identity (and Headscale node) across reboots. It does not enable
+  Tailscale SSH.
   Routing features, firewall opening, and advertised routes are internal
   plumbing set by `my.nixos.lanGateway`.
 - `my.nixos.headscale` runs Headscale on 8443 with an embedded DERP region,

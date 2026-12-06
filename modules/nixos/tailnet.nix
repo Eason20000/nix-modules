@@ -40,9 +40,9 @@ in
       default = null;
       description = ''
         File containing a pre-authorization key. Required: declarative hosts
-        must not depend on an interactive login. Headscale rejects
-        `--advertise-tags` for preauth-key registration, so the key itself
-        must carry the node's tags (`headscale preauthkeys create --tags ...`).
+        must not depend on an interactive login. Nodes register untagged, so
+        the key must not carry tags; Headscale also rejects `--advertise-tags`
+        on the client.
       '';
     };
 
@@ -97,5 +97,16 @@ in
       extraUpFlags = upFlags;
       extraSetFlags = setFlags;
     };
+
+    # tailscaled derives the node identity from its machine key, stored under
+    # /var/lib/tailscale. An impermanent host recreates that directory on every
+    # boot, so Headscale would see a brand-new node (new ID and tailnet address)
+    # after each reboot. Persist it like the Headscale state.
+    my.nixos.impermanence.extraDirectories = [
+      {
+        directory = "/var/lib/tailscale";
+        mode = "0700";
+      }
+    ];
   };
 }
