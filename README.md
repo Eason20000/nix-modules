@@ -96,7 +96,10 @@ generated policy file.
   server (`loginServer`) and registers with an `authKeyFile`. Nodes register
   untagged and are owned by the preauth key's user. The module accepts subnet
   routes, trusts `tailscale0` in the host firewall, and passes `--reset` so
-  stale prefs cannot block registration. It does not enable Tailscale SSH.
+  stale prefs cannot block registration. `--accept-routes` is part of the `up`
+  flags as well as the set flags, because `up --reset` clears `RouteAll` and a
+  re-registration would otherwise drop accepted routes until the set-flags unit
+  runs again. It does not enable Tailscale SSH.
   Routing features, firewall opening, and advertised routes are internal
   plumbing set by `my.nixos.lanGateway`.
 - `my.nixos.headscale` runs Headscale on 8443 with an embedded DERP region,

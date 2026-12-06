@@ -39,9 +39,12 @@ keep the public surface small:
   do not require tags on preauth keys.
 - `tailnet.nix` requires an auth key; do not add an interactive-login fallback
   for declarative hosts, and do not pass `--advertise-tags`. It passes
-  `--reset` so a stale flag cannot block registration, trusts `tailscale0` in
-  the host firewall, and does not enable Tailscale SSH. Do not bind services to
-  a hardcoded tailnet IP: the address is assigned at registration.
+  `--reset` so a stale flag cannot block registration, and passes
+  `--accept-routes` in both the `up` and set flags: `up --reset` clears
+  `RouteAll`, so the flag must be applied during registration, not only by the
+  set-flags unit. It trusts `tailscale0` in the host firewall and does not
+  enable Tailscale SSH. Do not bind services to a hardcoded tailnet IP: the
+  address is assigned at registration.
 - `headscale.nix` must keep `derp.urls = []`. Fetching the upstream DERP map
   reintroduces an external dependency and a startup failure when it is
   unreachable. The embedded DERP region replaces it.

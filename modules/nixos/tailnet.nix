@@ -7,10 +7,15 @@
 let
   cfg = config.my.nixos.tailnet;
 
+  # Both `up` and `set` need it: `tailscale up --reset` clears RouteAll, so a
+  # re-registration by tailscaled-autoconnect would otherwise leave the node
+  # with accept-routes off until the set-flags unit runs again. The set flags
+  # are kept for later toggles that do not go through `up`.
   upFlags = [
     "--reset"
     "--login-server=${cfg.loginServer}"
   ]
+  ++ lib.optional cfg.acceptRoutes "--accept-routes"
   ++ lib.optional (
     cfg.advertiseRoutes != [ ]
   ) "--advertise-routes=${lib.concatStringsSep "," (lib.unique cfg.advertiseRoutes)}";
