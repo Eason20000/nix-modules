@@ -137,6 +137,7 @@ in
             urls = [ ];
             server = {
               enabled = true;
+              region_id = 999;
               region_code = "home";
               region_name = "Home";
               stun_listen_addr = "0.0.0.0:3478";

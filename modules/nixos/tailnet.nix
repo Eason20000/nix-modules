@@ -11,7 +11,6 @@ let
     "--reset"
     "--login-server=${cfg.loginServer}"
   ]
-  ++ lib.optional (!cfg.acceptDns) "--accept-dns=false"
   ++ lib.optional (
     cfg.advertiseRoutes != [ ]
   ) "--advertise-routes=${lib.concatStringsSep "," (lib.unique cfg.advertiseRoutes)}";
@@ -43,12 +42,6 @@ in
     };
 
     # Internal plumbing. Set by my.nixos.lanGateway; not part of the host API.
-    acceptDns = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      internal = true;
-    };
-
     acceptRoutes = lib.mkOption {
       type = lib.types.bool;
       default = true;
