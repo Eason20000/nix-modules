@@ -100,8 +100,7 @@ control-server URL, node tags, routes, and the generated policy file.
   `grants`/`acls` section means allow all). `my.lib.lanAddress` and
   `my.lib.rduPort` extract a host's LAN address and initrd SSH port.
 
-`my.nixos.desktop` no longer opens the GSConnect/KDE Connect `1714-1764` range;
-the desktop firewall surface is limited to sshd and mDNS. Keep it that way when
+The desktop firewall surface is limited to sshd and mDNS. Keep it that way when
 adding desktop services.
 
 ## NixOS boot behavior

@@ -51,8 +51,8 @@ A module's `config` block reads options via `config.my.*`, not the `my` argument
   registration. Use Tailscale SSH, `tailscale serve`, or a firewall rule that
   trusts `tailscale0`.
 
-`my.nixos.desktop` no longer opens the GSConnect/KDE Connect `1714-1764` range.
-Do not reintroduce it; the desktop public surface is sshd and mDNS.
+The desktop public surface is sshd and mDNS; keep it that way when adding
+desktop services.
 
 ## Interactive shell
 

@@ -43,9 +43,6 @@ in
 
     services.gnome.gnome-software.enable = lib.mkForce false;
 
-    # GSConnect/KDE Connect is not used. Its 1714-1764 port range used to be
-    # opened here; keeping the desktop surface to sshd and mDNS makes the
-    # DMZ/edge audit meaningful.
     boot = {
       kernelParams = [
         "quiet"
