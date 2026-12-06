@@ -9,5 +9,6 @@
     ./desktop
     ./ssh.nix
     ./headless.nix
+    ./tailnet.nix
   ];
 }

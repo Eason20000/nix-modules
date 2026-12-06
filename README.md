@@ -104,6 +104,13 @@ generated policy file.
   Tailscale SSH.
   Routing features, firewall opening, and advertised routes are internal
   plumbing set by `my.nixos.lanGateway`.
+- `my.darwin.tailnet` is the nix-darwin counterpart: `services.tailscale`
+  starts the daemon, and a `launchd` oneshot waits for the auth key file and
+  the daemon socket before running `tailscale up --reset --login-server ...
+  --accept-routes --auth-key=file:<path>`. This ordering matters because
+  sops-install-secrets is itself a RunAtLoad daemon. Registration state under
+  `/var/lib/tailscale` survives reboots, and MagicDNS is left to tailscaled,
+  which installs the resolver through `scutil` and `/etc/resolver`.
 - `my.nixos.headscale` runs Headscale on 8443 with an embedded DERP region,
   MagicDNS, optional extra records, and an optional policy file. It issues and
   renews its own DNS-01 certificate through `security.acme` using

@@ -31,7 +31,8 @@ A module's `config` block reads options via `config.my.*`, not the `my` argument
 ## Network modules
 
 `net.nix`, `rdu.nix`, `tailnet.nix`, `headscale.nix`, and `lan-gateway.nix`
-keep the public surface small:
+keep the public surface small. `darwin/tailnet.nix` is the nix-darwin
+counterpart of `tailnet.nix`:
 
 - No domains, addresses, usernames, ports, or private tag values are hardcoded.
   The consumer supplies `loginServer`, `authKeyFile`, the ACME provider, and the
@@ -47,6 +48,14 @@ keep the public surface small:
   address is assigned at registration. It persists `/var/lib/tailscale`: the
   machine key lives there, so without it an impermanent host registers as a new
   node after every reboot.
+- `darwin/tailnet.nix` does the same for nix-darwin, where `services.tailscale`
+  only starts tailscaled. A `launchd` oneshot waits for the auth key file and
+  the daemon socket before running `tailscale up --reset --login-server ...
+  --accept-routes --auth-key=file:<path>`, so sops-install-secrets and
+  tailscaled can start in any order. Registration state lives under
+  `/var/lib/tailscale` on APFS and survives reboots. MagicDNS is left to
+  tailscaled, which installs the default resolver through `scutil` and
+  `/etc/resolver`; do not hardcode resolver files for the magic domain.
 - `headscale.nix` must keep `derp.urls = []`. Fetching the upstream DERP map
   reintroduces an external dependency and a startup failure when it is
   unreachable. The embedded DERP region replaces it.
