@@ -73,8 +73,8 @@ This repository does not depend on `sops-nix`, does not contain `.sops.yaml`,
 and does not reference a `secrets/` directory. Modules accept paths or values
 through options; encrypted-file handling belongs to the consumer.
 
-`modules/nixos/remote-disk-unlock.nix` configures the initrd network and sshd;
-the consumer supplies `hostKeys` through `my.nixos.remoteDiskUnlock.hostKeys`.
+`modules/nixos/rdu.nix` configures the initrd network and sshd; the consumer
+supplies `hostKeys` through `my.nixos.rdu.hostKeys`.
 
 ## Network
 
@@ -82,14 +82,23 @@ The network modules keep deployment policy out of the public repository: the
 consumer supplies the control-server URL, auth key, ACME provider, and the
 generated policy file.
 
+- `my.nixos.net` configures a static IPv4 address through NetworkManager. The
+  module is enabled by setting `address`; `interface` and `gateway` are then
+  required. `dns` defaults to the gateway. NetworkManager owns the link, so the
+  module disables auto-default on the interface and writes a `static-ipv4`
+  profile.
+- `my.nixos.rdu` unlocks a disk remotely from the initrd. It brings the link up
+  with systemd-networkd (DHCP when `my.nixos.net.address` is unset, otherwise
+  the static address from `my.nixos.net`) and starts initrd sshd on the fixed
+  port `2222`. The primary user's keys are wrapped with
+  `command="systemctl default"` so a session only continues the boot.
 - `my.nixos.tailnet` runs the Tailscale client against a self-hosted control
-  server (`loginServer`) and registers with an `authKeyFile`. The preauth key
-  must carry the node's tags: Headscale 0.29 rejects `--advertise-tags` for
-  preauth-key registration. The module accepts subnet routes, trusts
-  `tailscale0` in the host firewall, and passes `--reset` so stale prefs cannot
-  block registration. It does not enable Tailscale SSH. Routing features,
-  firewall opening, and advertised routes are internal plumbing set by
-  `my.nixos.lanGateway`.
+  server (`loginServer`) and registers with an `authKeyFile`. Nodes register
+  untagged and are owned by the preauth key's user. The module accepts subnet
+  routes, trusts `tailscale0` in the host firewall, and passes `--reset` so
+  stale prefs cannot block registration. It does not enable Tailscale SSH.
+  Routing features, firewall opening, and advertised routes are internal
+  plumbing set by `my.nixos.lanGateway`.
 - `my.nixos.headscale` runs Headscale on 8443 with an embedded DERP region,
   MagicDNS, optional extra records, and an optional policy file. It issues and
   renews its own DNS-01 certificate through `security.acme` using
@@ -98,13 +107,14 @@ generated policy file.
   firewall allow-list are internal. It never fetches the upstream DERP map:
   `derp.urls` is always empty.
 - `my.nixos.lanGateway` turns a tailnet node into a subnet router. The consumer
-  generates individual `/32` routes and the key must carry `tag:router`; the
-  module enables forwarding and the WireGuard port, and relies on the policy
-  `autoApprovers`. Prefer `/32` entries over a whole LAN.
+  generates individual `/32` routes and the policy `autoApprovers` grants them.
+  The module enables forwarding and the WireGuard port. Prefer `/32` entries
+  over a whole LAN.
 - `my.lib.mkHeadscalePolicy` builds a policy document from structured inputs.
   `grants` is always emitted (an empty list means deny all; an omitted
-  `grants`/`acls` section means allow all). `my.lib.lanAddress` and
-  `my.lib.rduPort` extract a host's LAN address and initrd SSH port.
+  `grants`/`acls` section means allow all). `my.lib.lanAddress` extracts a
+  host's LAN address from `my.nixos.net.address` and returns null when it is
+  unset.
 
 The desktop firewall surface is limited to sshd and mDNS. Keep it that way when
 adding desktop services.

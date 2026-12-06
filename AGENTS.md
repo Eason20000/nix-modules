@@ -30,14 +30,13 @@ A module's `config` block reads options via `config.my.*`, not the `my` argument
 
 ## Network modules
 
-`tailnet.nix`, `headscale.nix`, and `lan-gateway.nix` keep the public surface
-small:
+`net.nix`, `rdu.nix`, `tailnet.nix`, `headscale.nix`, and `lan-gateway.nix`
+keep the public surface small:
 
 - No domains, addresses, usernames, ports, or private tag values are hardcoded.
   The consumer supplies `loginServer`, `authKeyFile`, the ACME provider, and the
-  policy file. Tags come from the preauth key: Headscale 0.29 rejects
-  `--advertise-tags` for preauth-key registration, so a router key must carry
-  `tag:router` and other keys their own tags.
+  policy file. Nodes register untagged and are owned by the preauth key's user;
+  do not require tags on preauth keys.
 - `tailnet.nix` requires an auth key; do not add an interactive-login fallback
   for declarative hosts, and do not pass `--advertise-tags`. It passes
   `--reset` so a stale flag cannot block registration, trusts `tailscale0` in
@@ -99,8 +98,7 @@ This repository must remain completely decoupled from secrets:
 - Modules may accept paths/values through options (for example
   `sshKeyFile`, `hostKeys`); the consumer wires SOPS.
 
-`hostKeys` in `remote-disk-unlock.nix` is a generic path list and is not SOPS
-coupling.
+`hostKeys` in `rdu.nix` is a generic path list and is not SOPS coupling.
 
 ## Boot workarounds
 

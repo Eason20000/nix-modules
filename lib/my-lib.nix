@@ -38,12 +38,12 @@ rec {
   #   }
   #   # => "example.com" | null
   #
-  #   # Collect the initrd SSH ports of all hosts with remote unlock
+  #   # Collect the LAN addresses of all hosts with a static address
   #   queryHosts inputs {
-  #     pred = h: h.config.my.nixos.remoteDiskUnlock.enable or false;
-  #     map  = _: h: h.config.my.nixos.remoteDiskUnlock.port;
+  #     pred = h: (h.config.my.nixos.net.address or null) != null;
+  #     map  = _: h: lanAddress h.config;
   #   }
-  #   # => [ 2222 38422 ]
+  #   # => [ "192.168.51.101" "192.168.51.102" ]
   queryHosts =
     inputs:
     {
@@ -58,21 +58,14 @@ rec {
     in
     if first then lib.head (mapped ++ [ null ]) else lib.filter (v: v != null) mapped;
 
-  # LAN address of a NixOS host without the CIDR suffix, or null when the
-  # host does not use my.nixos.staticIpv4.
+  # LAN address of a NixOS host without the CIDR suffix, or null when
+  # my.nixos.net.address is unset.
   lanAddress =
     osConfig:
     let
-      cfg = osConfig.my.nixos.staticIpv4 or { };
+      address = osConfig.my.nixos.net.address or null;
     in
-    if (cfg.enable or false) && (cfg.address or null) != null then
-      lib.head (lib.splitString "/" cfg.address)
-    else
-      null;
-
-  # Initrd SSH port used by my.nixos.remoteDiskUnlock, or null when the
-  # module is not enabled.
-  rduPort = osConfig: osConfig.my.nixos.remoteDiskUnlock.port or null;
+    if address != null then lib.head (lib.splitString "/" address) else null;
 
   # Build a Headscale policy document from structured inputs.
   # See lib/headscale-policy.nix for the accepted arguments.

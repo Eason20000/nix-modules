@@ -10,7 +10,8 @@
     ./kmscon.nix
     ./lan-gateway.nix
     ./mcc-netboot.nix
-    ./remote-disk-unlock.nix
+    ./net.nix
+    ./rdu.nix
     ./secure-boot.nix
     ./ssh.nix
     ./tailnet.nix
@@ -20,7 +21,6 @@
     ./hardware
     ./build-machine.nix
     ./norgb.nix
-    ./static-ipv4.nix
     ./llama-cpp.nix
   ];
 }
