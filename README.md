@@ -78,6 +78,32 @@ through options; encrypted-file handling belongs to the consumer.
 `boot.initrd.secrets` NixOS option to mount a key into the initrd. The
 destination path is configurable via `my.nixos.remoteDiskUnlock.tunnelKeyPath`.
 
+## Network
+
+The network modules are deliberately policy-free: the consumer supplies the
+control-server URL, node tags, routes, and the generated policy file.
+
+- `my.nixos.tailnet` runs the Tailscale client against a self-hosted control
+  server (`loginServer`), registers with an `authKeyFile`, advertises tags and
+  `/32` routes, optionally accepts subnet routes, and can enable Tailscale SSH.
+  It requires an auth key; do not rely on interactive login for declarative
+  hosts.
+- `my.nixos.headscale` wraps `services.headscale` with TLS certificate paths,
+  an embedded DERP region, MagicDNS, optional extra records, an optional policy
+  path, and a firewall allow-list. It never fetches the upstream DERP map:
+  `derp.urls` is always empty.
+- `my.nixos.lanGateway` turns a tailnet node into a subnet router for `/32`
+  routes. Prefer individual `/32` entries over a whole LAN; the router is tagged
+  so `autoApprovers` can approve its routes.
+- `my.lib.mkHeadscalePolicy` builds a policy document from structured inputs.
+  `grants` is always emitted (an empty list means deny all; an omitted
+  `grants`/`acls` section means allow all). `my.lib.lanAddress` and
+  `my.lib.rduPort` extract a host's LAN address and initrd SSH port.
+
+`my.nixos.desktop` no longer opens the GSConnect/KDE Connect `1714-1764` range;
+the desktop firewall surface is limited to sshd and mDNS. Keep it that way when
+adding desktop services.
+
 ## NixOS boot behavior
 
 `modules/nixos/hardware/lvm-autoactivation.nix` is enabled by default. With

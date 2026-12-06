@@ -28,6 +28,32 @@ All custom options live under `my`:
 A module's `config` block reads options via `config.my.*`, not the `my` argument
 (which only carries `my.lib`).
 
+## Network modules
+
+`tailnet.nix`, `headscale.nix`, and `lan-gateway.nix` are mechanism-only:
+
+- No domains, addresses, usernames, ports, or tag values are hardcoded. The
+  consumer supplies `loginServer`, `tags`, `advertiseRoutes`, certificate paths,
+  and the policy file.
+- `headscale.nix` must keep `derp.urls = []`. Fetching the upstream DERP map
+  reintroduces an external dependency and a startup failure when it is
+  unreachable. The embedded DERP region replaces it.
+- `headscale.nix` has no ACME logic: residential lines usually cannot serve
+  HTTP-01 or TLS-ALPN-01 on 80/443. The consumer supplies DNS-01 certificate
+  paths and restarts Headscale on renewal.
+- `tailnet.nix` requires an auth key. Do not add an interactive-login fallback
+  for declarative hosts.
+- `lan-gateway.nix` advertises individual `/32` routes and tags the node so the
+  policy can auto-approve routes. Do not advertise a whole LAN by default.
+- `my.lib.mkHeadscalePolicy` must always emit `grants` (empty means deny all;
+  omitted means allow all). Keep that distinction when changing the helper.
+- Never bind a service to a hardcoded tailnet IP: the address is assigned at
+  registration. Use Tailscale SSH, `tailscale serve`, or a firewall rule that
+  trusts `tailscale0`.
+
+`my.nixos.desktop` no longer opens the GSConnect/KDE Connect `1714-1764` range.
+Do not reintroduce it; the desktop public surface is sshd and mDNS.
+
 ## Interactive shell
 
 The interactive prompt and aliases live in `modules/home/base.nix` (they mirror

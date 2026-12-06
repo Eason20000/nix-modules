@@ -30,23 +30,20 @@ rec {
   #
   # Examples:
   #
-  #   # Find the tunnel gateway host's contact info
+  #   # Find the host that owns the public name
   #   queryHosts inputs {
-  #     pred  = h: h.config.my.nixos.ssh.tunnel.enable or false;
-  #     map   = _: h: {
-  #       host = h.config.my.nixos.base.publicHost or null;
-  #       port = lib.head (h.config.my.nixos.ssh.ports or [22]);
-  #     };
+  #     pred  = h: h.config.my.nixos.base.publicHost or null != null;
+  #     map   = _: h: h.config.my.nixos.base.publicHost;
   #     first = true;
   #   }
-  #   # => { host = "example.com"; port = 2222; } | null
+  #   # => "example.com" | null
   #
-  #   # Collect ports from all hosts proxying through this machine
+  #   # Collect the initrd SSH ports of all hosts with remote unlock
   #   queryHosts inputs {
-  #     pred = h: h.config.my.nixos.ssh.reverseProxy.enable or false;
-  #     map  = _: h: h.config.my.nixos.ssh.reverseProxy.remotePort;
+  #     pred = h: h.config.my.nixos.remoteDiskUnlock.enable or false;
+  #     map  = _: h: h.config.my.nixos.remoteDiskUnlock.port;
   #   }
-  #   # => [ 29048 48230 ]
+  #   # => [ 2222 38422 ]
   queryHosts =
     inputs:
     {
@@ -60,5 +57,22 @@ rec {
       mapped = lib.mapAttrsToList map matching;
     in
     if first then lib.head (mapped ++ [ null ]) else lib.filter (v: v != null) mapped;
+
+  # LAN address of a NixOS host without the CIDR suffix, or null when the
+  # host does not use my.nixos.staticIpv4.
+  lanAddress =
+    osConfig:
+    let
+      address = osConfig.my.nixos.staticIpv4.address or null;
+    in
+    if address == null then null else lib.head (lib.splitString "/" address);
+
+  # Initrd SSH port used by my.nixos.remoteDiskUnlock, or null when the
+  # module is not enabled.
+  rduPort = osConfig: osConfig.my.nixos.remoteDiskUnlock.port or null;
+
+  # Build a Headscale policy document from structured inputs.
+  # See lib/headscale-policy.nix for the accepted arguments.
+  mkHeadscalePolicy = import ./headscale-policy.nix { inherit lib; };
 
 }
