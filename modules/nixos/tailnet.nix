@@ -10,9 +10,11 @@ let
   upFlags = [
     "--login-server=${cfg.loginServer}"
   ]
-  ++ lib.optional (
-    cfg.tags != [ ]
-  ) "--advertise-tags=${lib.concatStringsSep "," (lib.unique cfg.tags)}"
+  ++
+    lib.optional (cfg.tags != [ ] || cfg.router)
+      "--advertise-tags=${
+        lib.concatStringsSep "," (lib.unique (cfg.tags ++ lib.optionals cfg.router [ "tag:router" ]))
+      }"
   ++ lib.optional (
     cfg.advertiseRoutes != [ ]
   ) "--advertise-routes=${lib.concatStringsSep "," (lib.unique cfg.advertiseRoutes)}";
@@ -53,6 +55,12 @@ in
     };
 
     # Internal plumbing. Set by my.nixos.lanGateway; not part of the host API.
+    router = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      internal = true;
+    };
+
     acceptRoutes = lib.mkOption {
       type = lib.types.bool;
       default = true;
