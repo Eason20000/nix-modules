@@ -17,8 +17,9 @@ let
 
   # nix-darwin's services.tailscale only starts tailscaled; it has no login
   # options, so drive `tailscale up` from a oneshot. sops-install-secrets and
-  # tailscaled are both RunAtLoad daemons, so wait for the key file and the
-  # daemon socket instead of racing them.
+  # tailscaled are both RunAtLoad daemons, so retry until the key exists, the
+  # daemon answers, and `up` succeeds. `tailscale status` exits non-zero while
+  # logged out, so probe readiness with `status --json`, which does not.
   autoconnect = pkgs.writeShellApplication {
     name = "tailscale-autoconnect";
     runtimeInputs = [
@@ -28,19 +29,17 @@ let
     text = ''
       key=${lib.escapeShellArg cfg.authKeyFile}
 
-      for _ in {1..300}; do
-        if [ -s "$key" ] && tailscale status >/dev/null 2>&1; then
-          break
+      for _ in {1..90}; do
+        if [ -s "$key" ] && tailscale status --json >/dev/null 2>&1; then
+          if tailscale up ${lib.escapeShellArgs upFlags} --auth-key="file:$key"; then
+            exit 0
+          fi
         fi
-        sleep 1
+        sleep 10
       done
 
-      if [ ! -s "$key" ]; then
-        echo "tailscale-autoconnect: $key is missing" >&2
-        exit 1
-      fi
-
-      exec tailscale up ${lib.escapeShellArgs upFlags} --auth-key="file:$key"
+      echo "tailscale-autoconnect: could not reach $key or the daemon" >&2
+      exit 1
     '';
   };
 in

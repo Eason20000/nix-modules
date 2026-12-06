@@ -49,13 +49,14 @@ counterpart of `tailnet.nix`:
   machine key lives there, so without it an impermanent host registers as a new
   node after every reboot.
 - `darwin/tailnet.nix` does the same for nix-darwin, where `services.tailscale`
-  only starts tailscaled. A `launchd` oneshot waits for the auth key file and
-  the daemon socket before running `tailscale up --reset --login-server ...
-  --accept-routes --auth-key=file:<path>`, so sops-install-secrets and
-  tailscaled can start in any order. Registration state lives under
-  `/var/lib/tailscale` on APFS and survives reboots. MagicDNS is left to
-  tailscaled, which installs the default resolver through `scutil` and
-  `/etc/resolver`; do not hardcode resolver files for the magic domain.
+  only starts tailscaled. A `launchd` oneshot waits for the auth key file and a
+  daemon that answers `tailscale status --json` (plain `status` exits non-zero
+  while logged out), then retries `tailscale up --reset --login-server ...
+  --accept-routes --auth-key=file:<path>` until it succeeds, so
+  sops-install-secrets and tailscaled can start in any order. Registration
+  state lives under `/var/lib/tailscale` on APFS and survives reboots. MagicDNS
+  is left to tailscaled, which installs the default resolver through `scutil`
+  and `/etc/resolver`; do not hardcode resolver files for the magic domain.
 - `headscale.nix` must keep `derp.urls = []`. Fetching the upstream DERP map
   reintroduces an external dependency and a startup failure when it is
   unreachable. The embedded DERP region replaces it.
