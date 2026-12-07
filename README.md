@@ -189,6 +189,28 @@ the rename replaces the link with a file in the ephemeral root and the change
 is lost on reboot. Layout changes made in GNOME Settings are session only and
 revert to `/etc/xdg/monitors.xml` on reboot.
 
+## Desktop printing
+
+`my.nixos.desktop` enables CUPS with the `gutenprint`, `hplipWithPlugin`, and
+`splix` driver packages, and pairs it with `services.avahi.nssmdns4`. GNOME's
+desktop module already turns Avahi on, but without nss-mdns `getaddrinfo()`
+cannot resolve `*.local`, so adding a DNS-SD printer fails with
+`Unable to connect to <name>.local:631: Name or service not known`. Only the
+IPv4 minimal module is enabled: mDNS printers rarely publish AAAA records, and
+a stale link-local address is worse than no address.
+
+Queues are runtime state. `cupsd` keeps them in `/var/lib/cups/printers.conf`
+and the PPDs in `/var/lib/cups/ppd`, so the module adds `/var/lib/cups` to
+`my.nixos.impermanence.extraDirectories`; without it a tmpfs root drops every
+queue on reboot. `/var/cache/cups` is rebuilt by `cupsd` and is not persisted.
+Queues are not declared in Nix: add them once with GNOME Settings or
+`lpadmin -p <name> -E -v ipp://<host>.local/ipp/print -m everywhere` (IPP
+Everywhere covers AirPrint/Mopria printers, so no vendor driver is needed).
+
+`services.printing.browsed` still defaults to `services.avahi.enable`, but its
+`CreateIPPPrinterQueues` default stays `No`, so discovery does not create or
+delete queues behind the user's back.
+
 ## kmscon console
 
 `my.nixos.kmscon` configures the console and is enabled by default. Hosts
