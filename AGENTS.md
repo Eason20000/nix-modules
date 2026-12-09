@@ -198,6 +198,11 @@ the key to `false` directly to opt out of the GL renderer.
 There is no `mode` option: kmscon 10.1 made `mode` repeatable and per monitor,
 and the freeform attribute set cannot express repeated keys.
 
+## Homebrew
+
+`homebrew.onActivation.cleanup` is `"zap"`: packages not declared in the
+generated Brewfile are removed on activation.
+
 ## Required consumer inputs
 
 The modules reference the consumer's `inputs` for `home-manager`,

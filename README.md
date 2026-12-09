@@ -67,6 +67,11 @@ The consuming host must set the required `my.nixos.base` options and connect any
 secret files itself. For example, `my.nixos.buildMachine.sshKeyFile` is a path
 supplied by the consumer.
 
+## Homebrew
+
+`homebrew.onActivation.cleanup` is `"zap"`: packages not declared in the
+generated Brewfile are removed on activation.
+
 ## Secrets
 
 This repository does not depend on `sops-nix`, does not contain `.sops.yaml`,

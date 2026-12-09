@@ -37,6 +37,7 @@ in
 
       homebrew.taps = builtins.attrNames config.nix-homebrew.taps;
       homebrew.enable = true;
+      homebrew.onActivation.cleanup = "zap";
     })
 
     (lib.mkIf (cfg.enable && config.my.darwin.desktop.enable) {
