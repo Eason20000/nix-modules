@@ -186,9 +186,10 @@ columns and at least 40 rows and ignores physical DPI, so a 4K panel gets a
 `font-name` stays a single family. kmscon 10 resolves missing glyphs per glyph
 against fontconfig's sorted set (`find_fallback()` in
 `src/font/font_freetype.c`), so CJK text and Nerd Font icons need no fallback
-list. The module only has to install the family; nixpkgs force-installs
-`hack-font` as a monospace fallback on top, and `noto-fonts-cjk-sans` comes from
-`my.nixos.desktop`.
+list. The module installs `nerd-fonts.adwaita-mono` and
+`noto-fonts-cjk-sans`; nixpkgs also force-installs `hack-font` as a monospace
+fallback on top. Do not rely on `my.nixos.desktop` for the CJK font: headless
+kmscon hosts do not enable the desktop module, and would render CJK as boxes.
 
 `hwaccel` is `lib.mkDefault config.hardware.graphics.enable`, which matches the
 nixpkgs assertion that hardware acceleration requires

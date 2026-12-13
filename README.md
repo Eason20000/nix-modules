@@ -228,8 +228,9 @@ and at least 40 rows and ignores physical DPI, so a 4K panel gets a 54px cell.
 
 `font-name` is a single family: kmscon 10 falls back per glyph through
 fontconfig, so CJK text and Nerd Font icons need no fallback list. The module
-installs `nerd-fonts.adwaita-mono`; CJK coverage comes from
-`noto-fonts-cjk-sans`, which `my.nixos.desktop` adds.
+installs `nerd-fonts.adwaita-mono` and `noto-fonts-cjk-sans`; the latter is
+also what `my.nixos.desktop` adds on graphical hosts, so a headless kmscon host
+is not the odd one out.
 
 `hwaccel` defaults to `hardware.graphics.enable`, so it is off on headless
 hosts. A host can set `services.kmscon.config.hwaccel = false` to opt out of
