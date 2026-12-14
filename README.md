@@ -273,7 +273,8 @@ Anthropic compatible).
 - Options: `model` (only `qwen4-iq4xs`), `port` (9931), `context` (524288),
   `kv` (`q4_0`), `vramReserveMib` (2048, left free for the compositor),
   `memoryMax` (`48G`), `dataDir` (`/var/lib/strata`, added to impermanence
-  `extraDirectories`), `apiModel` (read-only, `Qwen4-35B-A3B-IQ4XS`).
+  `extraDirectories`). The endpoint reports the model id `Qwen4-35B-A3B-IQ4XS`
+  and answers llama.cpp router-shaped `/models` and `/props`.
 - `strata-model-prepare.service` (oneshot, idempotent) verifies/downloads the
   three Hugging Face files into `dataDir/<model>`, then builds the engine's
   trunk40 view with `qwen4_split_gguf.py`, the pack with `iq_pack.py

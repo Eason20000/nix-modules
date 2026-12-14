@@ -151,12 +151,6 @@ in
       type = lib.types.enum (lib.attrNames models);
       default = "qwen4-iq4xs";
     };
-    apiModel = lib.mkOption {
-      type = lib.types.str;
-      readOnly = true;
-      default = models.${cfg.model}.apiName;
-      description = "Model id the OpenAI-compatible endpoint reports and expects.";
-    };
     port = lib.mkOption {
       type = lib.types.port;
       default = 9931;
