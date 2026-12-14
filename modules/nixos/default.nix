@@ -22,5 +22,6 @@
     ./build-machine.nix
     ./norgb.nix
     ./llama-cpp.nix
+    ./strata.nix
   ];
 }

@@ -263,6 +263,33 @@ child-env cleaner.
 Use `zhaoxin-gl-env <command>` outside a graphical session (for example
 `zhaoxin-gl-env mutter --headless --virtual-monitor 800x600`).
 
+## Local LLM (Strata + Qwen4)
+
+`my.nixos.strata.enable` runs the Strata inference engine
+(`pkgs.strata`, pinned release tarballs) with a Qwen4-35B-A3B Unsloth
+`UD-IQ4_XS` GGUF behind `serve/server.py` on `127.0.0.1:9931` (OpenAI and
+Anthropic compatible).
+
+- Options: `model` (only `qwen4-iq4xs`), `port` (9931), `context` (524288),
+  `kv` (`q4_0`), `vramReserveMib` (2048, left free for the compositor),
+  `memoryMax` (`48G`), `dataDir` (`/var/lib/strata`, added to impermanence
+  `extraDirectories`), `apiModel` (read-only, `Qwen4-35B-A3B-IQ4XS`).
+- `strata-model-prepare.service` (oneshot, idempotent) verifies/downloads the
+  three Hugging Face files into `dataDir/<model>`, then builds the engine's
+  trunk40 view with `qwen4_split_gguf.py`, the pack with `iq_pack.py
+  --compat-bf16`, and the 40x256 STRP expert profile
+  (`pkgs/strata-qwen4-profile.py`). Seeding the directory skips the download.
+- `strata.service` runs `serve/server.py` with `LimitMEMLOCK=infinity`,
+  `MemorySwapMax=0` and `MemoryMax`.
+- The model is the i-quant GGUF, not Strata's own `.strata` packs: those need
+  AVX-512 VNNI/VBMI on the CPU expert path, while i-quant kernels run on AVX2.
+  `strata launch` does not know this model size, hence the hand-written run
+  config.
+- `pkgs.strata` only packages the Qwen4 `q4_lite` HIP engine for
+  gfx1100/1101/1102 and the control bundle; it needs no host ROCm and patches
+  the prebuilt binaries with `patchelf` (loader + `$ORIGIN` rpath, plus
+  `libstdc++`/`libgcc_s` links and a `bin/strata-python` wrapper for zlib).
+
 ## Packages requiring local files
 
 Some packages use `requireFile` and therefore need local files at build time:
