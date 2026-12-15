@@ -123,6 +123,16 @@ let
         "2048"
         "--max-context"
         (toString cfg.context)
+      ]
+      # Qwen4-35B-A3B is trained on 262144 positions; beyond that the engine
+      # warns and asks for YaRN (what setup writes above 262144).
+      ++ lib.optionals (cfg.context > 262144) [
+        "--rope-scaling"
+        "yarn"
+        "--rope-scale"
+        (toString (cfg.context / 262144))
+      ]
+      ++ [
         "--kv"
         cfg.kv
         "--spec"
