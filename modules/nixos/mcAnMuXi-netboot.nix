@@ -597,7 +597,17 @@ in
 
     environment.etc."mcAnMuXi-netboot/config.json".source = configFile;
     environment.systemPackages = ctlBins;
-    my.nixos.impermanence.extraDirectories = [ "/var/lib/mcAnMuXi-netboot" ];
+    # Persist only the host/force state subdirectory. The parent directory
+    # also holds tmpfiles-owned symlinks to the kernel/initrd/squashfs; a
+    # bind mount over the parent would hide them on switch/boot.
+    my.nixos.impermanence.extraDirectories = [
+      {
+        directory = "/var/lib/mcAnMuXi-netboot/state";
+        user = "mcAnMuXi-netboot";
+        group = "mcAnMuXi-netboot";
+        mode = "0700";
+      }
+    ];
 
     users.groups.mcAnMuXi-netboot = { };
     users.users.mcAnMuXi-netboot = {
@@ -621,7 +631,7 @@ in
 
     systemd.tmpfiles.rules = [
       "d /var/lib/mcAnMuXi-netboot 0755 root root -"
-      "d /var/lib/mcAnMuXi-netboot/state 0750 mcAnMuXi-netboot mcAnMuXi-netboot -"
+      "d /var/lib/mcAnMuXi-netboot/state 0700 mcAnMuXi-netboot mcAnMuXi-netboot -"
       "L+ /var/lib/mcAnMuXi-netboot/nix-store.squashfs.torrent - - - - ${squashfsTorrent}"
       "L+ /var/lib/mcAnMuXi-netboot/nix-store.squashfs - - - - ${sys.config.system.build.squashfsStore}"
       "L+ /var/lib/mcAnMuXi-netboot/bzImage - - - - ${sys.config.system.build.kernel}/bzImage"
@@ -650,6 +660,7 @@ in
         ExecStart = "${controlScript} --config /etc/mcAnMuXi-netboot/config.json --state-dir /var/lib/mcAnMuXi-netboot/state";
         Restart = "always";
         RestartSec = 3;
+        RequiresMountsFor = [ "/var/lib/mcAnMuXi-netboot/state" ];
         UMask = "0077";
         User = "mcAnMuXi-netboot";
         Group = "mcAnMuXi-netboot";
