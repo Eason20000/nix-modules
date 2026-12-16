@@ -269,7 +269,10 @@ when the affected derivation is built.
 
 Keep pixiecore in charge of ProxyDHCP/TFTP and only pass a custom embedded iPXE
 through `--ipxe-efi64`; do not replace it with dnsmasq without reproducing its
-ProxyDHCP/BINL behavior. `modules/nixos/mcAnMuXi-netboot.ipxe` retries DHCP,
+ProxyDHCP/BINL behavior. Build `ipxe-legacy.efi`, not full `ipxe.efi`: the
+all-drivers build pulls in the USB stack and takes over USB host controllers,
+which breaks firmware USB keyboards on some AMI/Dell machines (iPXE issue
+#1643). `modules/nixos/mcAnMuXi-netboot.ipxe` retries DHCP,
 collects every `netN/mac`, and uses `chain --replace --autofree` so the decision
 script is top-level and its `exit` can fall back to the firmware boot order.
 The decision/registration API and client side are implemented with Python

@@ -142,8 +142,12 @@ adding desktop services.
 `my.nixos.mcAnMuXi-netboot.server.enable` runs a ProxyDHCP PXE server for the
 club machines. It keeps pixiecore for the low-level ProxyDHCP/TFTP behavior and
 only swaps the 64-bit UEFI iPXE binary for a locally built iPXE with an embedded
-script (`--ipxe-efi64`); it does not use dnsmasq. The embedded script retries
-DHCP, collects every `netN/mac`, and chains `--replace` to the control server.
+script (`--ipxe-efi64`) using the upstream `ipxe-legacy.efi` build; it does not
+use dnsmasq. `ipxe-legacy.efi` excludes iPXE's USB network stack so iPXE does
+not take over USB host controllers, keeping firmware-provided USB keyboards
+working in the menu and after `sanboot` on affected AMI/Dell firmware. The
+embedded script retries DHCP, collects every `netN/mac`, and chains `--replace`
+to the control server.
 Every local-boot path (local action, menu timeout/selection, netboot failure,
 and DHCP/control-server failure) tries `sanboot --no-describe --drive 0x80`
 first and falls back to `exit` only if `sanboot` fails.

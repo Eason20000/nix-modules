@@ -118,9 +118,9 @@ let
   ipxeBoot = pkgs.ipxe.override {
     enableDefaultPlatformTargets = false;
     additionalTargets = {
-      "bin-x86_64-efi/ipxe.efi" = null;
+      "bin-x86_64-efi/ipxe-legacy.efi" = null;
     };
-    firmwareBinary = "ipxe.efi";
+    firmwareBinary = "ipxe-legacy.efi";
     embedScript = pkgs.writeText "mcAnMuXi-netboot.ipxe" ipxeScript;
   };
 
@@ -625,7 +625,7 @@ in
       cmdLine = baseCmdline;
       extraArguments = [
         "--ipxe-efi64"
-        "${ipxeBoot}/ipxe.efi"
+        "${ipxeBoot}/ipxe-legacy.efi"
       ];
     };
 
