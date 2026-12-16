@@ -1,0 +1,36 @@
+#!ipxe
+
+set user-class pixiecore
+set attempts:int32 10
+set x:int32 0
+
+:loop
+dhcp || goto retry
+isset ${net0/ip} || goto retry
+goto boot
+
+:retry
+iseq ${x} ${attempts} && goto fail
+inc x
+echo No DHCP lease, retrying (attempt ${x}/${attempts})
+sleep 1
+goto loop
+
+:boot
+clear params
+set idx:int32 0
+
+:macloop
+isset ${net${idx}/mac} || goto done
+set params ${params}&mac${idx}=${net${idx}/mac}
+inc idx
+goto macloop
+
+:done
+echo Contacting mcAnMuXi boot control server...
+chain --replace --autofree http://@SERVER@:@PORT@/decide.ipxe?${params} || goto fail
+
+:fail
+echo mcAnMuXi boot control server is unavailable
+sleep 3
+exit

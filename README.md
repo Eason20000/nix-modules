@@ -137,6 +137,55 @@ generated policy file.
 The desktop firewall surface is limited to sshd and mDNS. Keep it that way when
 adding desktop services.
 
+## Minecraft club netboot
+
+`my.nixos.mcAnMuXi-netboot.server.enable` runs a ProxyDHCP PXE server for the
+club machines. It keeps pixiecore for the low-level ProxyDHCP/TFTP behavior and
+only swaps the 64-bit UEFI iPXE binary for a locally built iPXE with an embedded
+script (`--ipxe-efi64`); it does not use dnsmasq. The embedded script retries
+DHCP, collects every `netN/mac`, and chains `--replace` to the control server so
+an iPXE `exit` returns to the firmware boot order.
+
+- `serverAddress` defaults to the address part of `my.nixos.net.address`;
+  `prefixLength` (24) derives the Wake-on-LAN broadcast address unless
+  `broadcastAddress` is set. `httpPort` (8080) serves `bzImage`, `initrd`,
+  `nix-store.squashfs`, and its torrent through darkhttpd; `controlPort` (8081)
+  serves the decision/registration/management API.
+- Pixiecore still handles ProxyDHCP on 67, TFTP on 69, and HTTP on 80. No DHCP
+  bind is made (`dhcpNoBind`); clients must share the L2 segment and the campus
+  DHCP must not publish PXE options or do DHCP snooping.
+- `machines` maps hostname-safe names to MAC lists. A client gets its matched
+  machine name as `mcAnMuXi.hostname=...` on the kernel command line; an
+  unmatched client uses `mcAnMuXi-<last6 of the first sorted MAC>`.
+- `rules` are evaluated in order, first match wins. A matcher supports `macs`
+  (any NIC hits), `time` (`start`/`end` HH:MM, `weekdays` ISO 1-7, `tz` default
+  `Asia/Shanghai`), and recursive `any` / `all` / `not`. An empty matcher
+  matches everyone. Actions are `netboot` (boot directly), `menu` (iPXE menu
+  with netboot and local entries), and `local` (`exit` to firmware). The menu
+  times out after `menuTimeout` seconds (10) to local boot; unmatched clients
+  use `defaultAction` (`menu`).
+- A force-next-boot entry is consumed by the next decision that includes one
+  of its MACs and boots netboot directly. Runtime state lives in
+  `/run/mcAnMuXi-netboot` as the `mcAnMuXi-netboot` service user.
+- `mcAnMuXi-clients` lists currently registered netboot clients;
+  `mcAnMuXi-force-next-boot <machine|mac>` sets the one-shot force;
+  `mcAnMuXi-wake <machine|mac>` sets the force, broadcasts magic packets, waits
+  for a fresh registration and SSH, prints `ssh nixos@<IP>`, and with `--ssh`
+  execs it. `--ttl`, `--timeout`, and `--ssh-timeout` tune the wait. Management
+  endpoints are restricted to loopback; decision and registration are open to
+  the campus network.
+- The inner netboot system has passwordless remote login for `nixos`
+  (`PermitEmptyPasswords`, `PasswordAuthentication`, `KbdInteractiveAuthentication
+  = false`, root SSH denied, and sshd PAM `allowNullPassword` enabled; `sudo` is
+  passwordless from the installer profile).
+  It posts its hostname, boot id, all non-loopback MACs, and global IPv4
+  addresses every 15 seconds. `x11vnc` autostarts in XFCE bound to localhost
+  (`-localhost -nopw`, port 5900) for `ssh -L 5900:127.0.0.1:5900 nixos@<IP>`,
+  and `systemd.network.links` sets `WakeOnLan=magic` for `en*`/`eth*`.
+- The archive is `mcAnMuXi-netboot.tar` and is still expanded into
+  `/home/nixos` by the inner system. The squashfs is fetched/seeded through the
+  existing aria2 + opentracker path with `host_ip=<serverAddress>`.
+
 ## NixOS boot behavior
 
 `modules/nixos/hardware/lvm-autoactivation.nix` is enabled by default. With
@@ -306,7 +355,7 @@ Some packages use `requireFile` and therefore need local files at build time:
   concatenates into `modules.cer`. Do not copy the `.ko` files into `$out` by
   hand: the consuming system then fails to build with
   `cat: updates/zx.ko.cer: No such file or directory`.
-- `modules/nixos/mcc-netboot.nix`: the `mcc-netboot.tar` archive.
+- `modules/nixos/mcAnMuXi-netboot.nix`: the `mcAnMuXi-netboot.tar` archive.
 
 ## Verification
 

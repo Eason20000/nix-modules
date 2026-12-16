@@ -261,8 +261,31 @@ vendor GL either way. Override it per command to test.
 
 ## Local files
 
-`pkgs/zhaoxin` and `modules/nixos/mcc-netboot.nix` use `requireFile`. They only
-need the local file when the affected derivation is built.
+`pkgs/zhaoxin` and `modules/nixos/mcAnMuXi-netboot.nix` use `requireFile`. The
+netboot module expects `mcAnMuXi-netboot.tar`; both only need the local file
+when the affected derivation is built.
+
+## mcAnMuXi netboot
+
+Keep pixiecore in charge of ProxyDHCP/TFTP and only pass a custom embedded iPXE
+through `--ipxe-efi64`; do not replace it with dnsmasq without reproducing its
+ProxyDHCP/BINL behavior. `modules/nixos/mcAnMuXi-netboot.ipxe` retries DHCP,
+collects every `netN/mac`, and uses `chain --replace --autofree` so the decision
+script is top-level and its `exit` can fall back to the firmware boot order.
+The decision/registration API and client side are implemented with Python
+stdlib (`mcAnMuXi-netboot-control.py`, `mcAnMuXi-netboot-ctl.py`) and curl; the
+control service owns `force-next-boot` state under `/run/mcAnMuXi-netboot` and
+restricts management endpoints to loopback. Mount paths and the archive name
+must stay `mcAnMuXi-netboot` (not `mcc-netboot`): the archive is a fixed-output
+`requireFile`, so renaming changes its store path and requires re-adding the
+renamed file to the store.
+
+The client netboot system relies on the installer profile for empty `nixos`
+passwords/passwordless sudo, overrides `PermitRootLogin` to `no`, and requires
+`PermitEmptyPasswords` plus `PasswordAuthentication` and sshd PAM
+`allowNullPassword` for prompt-free `ssh nixos@<IP>`. `x11vnc` is localhost-only and intended to be tunneled over SSH.
+Wake-on-LAN uses `.link` files rather than fixed interface names; BIOS/UEFI
+and NIC WoL support remain per-machine firmware settings.
 
 ## Zhaoxin kernel module installation
 
