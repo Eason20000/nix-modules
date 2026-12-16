@@ -273,8 +273,14 @@ ProxyDHCP/BINL behavior. Build `ipxe-legacy.efi`, not full `ipxe.efi`: the
 all-drivers build pulls in the USB stack and takes over USB host controllers,
 which breaks firmware USB keyboards on some AMI/Dell machines (iPXE issue
 #1643). `modules/nixos/mcAnMuXi-netboot.ipxe` retries DHCP,
-collects every `netN/mac`, and uses `chain --replace --autofree` so the decision
-script is top-level and its `exit` can fall back to the firmware boot order.
+collects every `netN/mac`, determines `boot_mac`/`boot_if` from the configured
+interface after DHCP, best-effort detects the firmware PXE interface from
+cached DHCP as `pxe_mac`/`pxe_if`, and uses `chain --replace --autofree` so the
+decision script is top-level and its `exit` can fall back to the firmware boot
+order. The control server logs those values and appends
+`mcAnMuXi.boot_mac`, `mcAnMuXi.boot_if`, and optional `mcAnMuXi.pxe_mac`/
+`mcAnMuXi.pxe_if` to the kernel cmdline; the `_if` values are iPXE `netN`
+names, so map the MAC to Linux interface names in the OS.
 The decision/registration API and client side are implemented with Python
 stdlib (`mcAnMuXi-netboot-control.py`, `mcAnMuXi-netboot-ctl.py`,
 `mcAnMuXi-netboot-register.py`); there is no curl dependency. The unified

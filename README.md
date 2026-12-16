@@ -146,9 +146,14 @@ script (`--ipxe-efi64`) using the upstream `ipxe-legacy.efi` build; it does not
 use dnsmasq. `ipxe-legacy.efi` excludes iPXE's USB network stack so iPXE does
 not take over USB host controllers, keeping firmware-provided USB keyboards
 working in the menu and after `sanboot` on affected AMI/Dell firmware. The
-embedded script retries DHCP, collects every `netN/mac`, and chains `--replace`
-to the control server.
-Every local-boot path (local action, menu timeout/selection, netboot failure,
+embedded script retries DHCP, collects every `netN/mac`, records the interface
+that DHCP configured (`boot_mac`, `boot_if`), and records a best-effort
+firmware-PXE interface from cached DHCP (`pxe_mac`, `pxe_if`), then chains
+`--replace` to the control server. The control server logs these and appends
+`mcAnMuXi.boot_mac=`, `mcAnMuXi.boot_if=`, and (when detected)
+`mcAnMuXi.pxe_mac=`/`mcAnMuXi.pxe_if=` to the netboot kernel command line.
+`boot_if`/`pxe_if` are iPXE `netN` names, not Linux interface names; use the
+MAC to map to `/sys/class/net` in the OS. Every local-boot path (local action, menu timeout/selection, netboot failure,
 and DHCP/control-server failure) tries `sanboot --no-describe --drive 0x80`
 first and falls back to `exit` only if `sanboot` fails.
 

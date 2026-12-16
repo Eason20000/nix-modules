@@ -484,7 +484,7 @@ def match_node(node, macs, now_ts):
     return True
 
 
-def decide(macs):
+def decide(macs, boot_mac=None, boot_if=None, pxe_mac=None, pxe_if=None):
     macs = sorted(set(macs))
     with LOCK:
         now_ts = time.time()
@@ -512,18 +512,28 @@ def decide(macs):
     print(
         f"decide macs={','.join(macs) or '-'} host_id={host_id or '-'} "
         f"alias={alias or '-'} conflict={','.join(conflict_hosts) or '-'} "
+        f"boot_mac={boot_mac or '-'} boot_if={boot_if or '-'} "
+        f"pxe_mac={pxe_mac or '-'} pxe_if={pxe_if or '-'} "
         f"action={action} reason={reason}",
         flush=True,
     )
     return host_id, alias, action, reason
 
 
-def boot_script_lines(hostname):
+def boot_script_lines(hostname, boot_mac=None, boot_if=None, pxe_mac=None, pxe_if=None):
     server = CONFIG["serverAddress"]
     port = CONFIG["httpPort"]
     cmdline = CONFIG.get("kernelCmdline", "").strip()
     if hostname:
         cmdline = f"{cmdline} mcAnMuXi.hostname={hostname}".strip()
+    for key, value in (
+        ("mcAnMuXi.boot_mac", boot_mac),
+        ("mcAnMuXi.boot_if", boot_if),
+        ("mcAnMuXi.pxe_mac", pxe_mac),
+        ("mcAnMuXi.pxe_if", pxe_if),
+    ):
+        if value:
+            cmdline = f"{cmdline} {key}={value}".strip()
     return [
         f"kernel --name kernel http://{server}:{port}/bzImage",
         f"initrd --name initrd0 http://{server}:{port}/initrd",
@@ -537,8 +547,15 @@ LOCAL_BOOT_LINES = [
 ]
 
 
-def ipxe_script(hostname, action):
+def ipxe_script(hostname, action, boot_mac=None, boot_if=None, pxe_mac=None, pxe_if=None):
     label = hostname or "unassigned"
+    boot_lines = boot_script_lines(
+        hostname,
+        boot_mac=boot_mac,
+        boot_if=boot_if,
+        pxe_mac=pxe_mac,
+        pxe_if=pxe_if,
+    )
     if action == "local":
         return "\n".join(
             [
@@ -552,7 +569,7 @@ def ipxe_script(hostname, action):
             [
                 "#!ipxe",
                 f"echo mcAnMuXi: booting NixOS netboot ({label})...",
-                *boot_script_lines(hostname),
+                *boot_lines,
                 "echo mcAnMuXi: kernel boot failed",
                 *LOCAL_BOOT_LINES,
                 "",
@@ -568,7 +585,7 @@ def ipxe_script(hostname, action):
             f"choose --default local --timeout {timeout_ms} action && goto ${{action}} || goto local",
             ":netboot",
             f"echo mcAnMuXi: booting NixOS netboot ({label})...",
-            *boot_script_lines(hostname),
+            *boot_lines,
             "echo mcAnMuXi: kernel boot failed",
             "goto local",
             ":local",
@@ -1166,8 +1183,32 @@ class Handler(BaseHTTPRequestHandler):
                         macs.extend(normalize_macs(values))
                     elif key == "macs":
                         macs.extend(normalize_macs(values))
-                _host_id, alias, action, _reason = decide(sorted(set(macs)))
-                self.send_body(200, ipxe_script(alias, action))
+                boot_mac = normalize_mac((params.get("boot_mac") or [""])[0])
+                pxe_mac = normalize_mac((params.get("pxe_mac") or [""])[0])
+                boot_if = (params.get("boot_if") or [""])[0].strip()
+                pxe_if = (params.get("pxe_if") or [""])[0].strip()
+                if not re.match(r"^net[0-9]+$", boot_if):
+                    boot_if = None
+                if not re.match(r"^net[0-9]+$", pxe_if):
+                    pxe_if = None
+                _host_id, alias, action, _reason = decide(
+                    sorted(set(macs)),
+                    boot_mac=boot_mac,
+                    boot_if=boot_if,
+                    pxe_mac=pxe_mac,
+                    pxe_if=pxe_if,
+                )
+                self.send_body(
+                    200,
+                    ipxe_script(
+                        alias,
+                        action,
+                        boot_mac=boot_mac,
+                        boot_if=boot_if,
+                        pxe_mac=pxe_mac,
+                        pxe_if=pxe_if,
+                    ),
+                )
                 return
             if parsed.path == "/v1/clients":
                 self.require_local()

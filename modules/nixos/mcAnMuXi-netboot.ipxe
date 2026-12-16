@@ -4,9 +4,41 @@ set user-class pixiecore
 set attempts:int32 10
 set x:int32 0
 
+# Best-effort: UEFI cached DHCP may already have configured the NIC that the
+# firmware used to load this iPXE image.
+set pxe_mac ""
+set pxe_if ""
+set idx:int32 0
+
+:pxeloop
+isset ${net${idx}/mac} || goto pxe_done
+isset ${net${idx}/ip} || goto pxe_next
+isset ${pxe_mac} || set pxe_mac ${net${idx}/mac}
+isset ${pxe_if} || set pxe_if ${net${idx}/ifname}
+:pxe_next
+inc idx
+goto pxeloop
+
+:pxe_done
 :loop
 dhcp || goto retry
-isset ${net0/ip} || goto retry
+
+# Find the interface that iPXE just configured for DHCP/chain.
+set boot_idx:int32 0
+set boot_mac ""
+set boot_if ""
+
+:iploop
+isset ${net${boot_idx}/mac} || goto ipdone
+isset ${net${boot_idx}/ip} || goto ipnext
+isset ${boot_mac} || set boot_mac ${net${boot_idx}/mac}
+isset ${boot_if} || set boot_if ${net${boot_idx}/ifname}
+:ipnext
+inc boot_idx
+goto iploop
+
+:ipdone
+isset ${boot_mac} || goto retry
 goto boot
 
 :retry
@@ -27,6 +59,10 @@ inc idx
 goto macloop
 
 :done
+set params ${params}&boot_mac=${boot_mac}&boot_if=${boot_if}
+isset ${pxe_mac} || goto no_pxe
+set params ${params}&pxe_mac=${pxe_mac}&pxe_if=${pxe_if}
+:no_pxe
 echo Contacting mcAnMuXi boot control server...
 chain --replace --autofree http://@SERVER@:@PORT@/decide.ipxe?${params} || goto fail
 
