@@ -222,6 +222,13 @@ first and falls back to `exit` only if `sanboot` fails.
   `mcAnMuXi-netboot-wol` that scans `/sys/class/net/*` and runs
   `ethtool -s <iface> wol g` on every physical non-wireless interface, so
   renamed wired NICs are covered too.
+- The client image is trimmed for debugging: no installer channel or
+  documentation, `speechd`/`gvfs`/`tumbler` disabled, HMCL keeps only its Java
+  21 runtime (JDK 25 removed), and squashfs still uses fast `zstd -6`
+  compression. It keeps the hardware clock in local time
+  (`time.hardwareClockInLocalTime = true`, matching Windows' default RTC
+  handling), and its XFCE default panel includes the `pulseaudio-plugin`
+  volume tray icon backed by PipeWire.
 - The archive is `mcAnMuXi-netboot.tar` and is still expanded into
   `/home/nixos` by the inner system. The squashfs is fetched/seeded through the
   existing aria2 + opentracker path with `host_ip=<serverAddress>`.

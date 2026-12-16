@@ -309,7 +309,13 @@ passwords/passwordless sudo, overrides `PermitRootLogin` to `no`, and requires
 `PermitEmptyPasswords` plus `PasswordAuthentication` and sshd PAM
 `allowNullPassword` for prompt-free `ssh nixos@<IP>`. `x11vnc` is localhost-only and intended to be tunneled over SSH.
 Wake-on-LAN uses `.link` files rather than fixed interface names; BIOS/UEFI
-and NIC WoL support remain per-machine firmware settings.
+and NIC WoL support remain per-machine firmware settings. The netboot client
+sets `time.hardwareClockInLocalTime = true` (Windows-compatible local RTC,
+safe for `Asia/Shanghai`), embeds `pulseaudio-plugin` in the default XFCE panel
+for the PipeWire/PulseAudio tray icon, and trims image weight by disabling the
+installer channel/docs, `speechd`, `gvfs`, and `tumbler` and keeping only the
+Java 21 HMCL runtime. Keep squashfs compression at `zstd -6` during debugging;
+raising it is deferred until feature work settles.
 
 ## Zhaoxin kernel module installation
 

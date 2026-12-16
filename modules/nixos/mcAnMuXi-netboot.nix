@@ -154,6 +154,31 @@ let
     ${ctlScript} completion fish > $out/share/fish/vendor_completions.d/amxcli.fish
   '';
 
+  hmclSlim = pkgs.hmcl.override {
+    minecraftJdks = [ (pkgs.jdk.override { enableJavaFX = true; }) ];
+  };
+
+  xfcePanelDefault = pkgs.writeText "xfce4-panel-default.xml" (
+    let
+      source = builtins.readFile "${pkgs.xfce4-panel}/etc/xdg/xfce4/panel/default.xml";
+      plugin10 = ''<value type="int" value="10"/>'';
+      plugin18 = ''<property name="plugin-18" type="string" value="directorymenu"/>'';
+    in
+    assert lib.hasInfix plugin10 source;
+    assert lib.hasInfix plugin18 source;
+    lib.replaceStrings
+      [ plugin10 plugin18 ]
+      [
+        ''
+          ${plugin10}
+                  <value type="int" value="19"/>''
+        ''
+          ${plugin18}
+              <property name="plugin-19" type="string" value="pulseaudio-plugin"/>''
+      ]
+      source
+  );
+
   configFile = pkgs.writeText "mcAnMuXi-netboot-config.json" (
     builtins.toJSON {
       inherit (cfg)
@@ -397,7 +422,20 @@ let
             '';
 
             time.timeZone = "Asia/Shanghai";
+            time.hardwareClockInLocalTime = true;
             i18n.defaultLocale = "zh_CN.UTF-8";
+
+            # This is a live netboot client, not an installer image.
+            system.installer.channel.enable = false;
+            documentation.enable = lib.mkForce false;
+            documentation.nixos.enable = lib.mkForce false;
+            documentation.man.enable = lib.mkForce false;
+
+            services.speechd.enable = lib.mkForce false;
+            services.gvfs.enable = lib.mkForce false;
+            services.tumbler.enable = lib.mkForce false;
+
+            environment.etc."xdg/xfce4/panel/default.xml".source = xfcePanelDefault;
 
             system.stateVersion = config.system.nixos.release;
 
@@ -443,7 +481,7 @@ let
             programs.firefox.enable = true;
 
             environment.systemPackages = with pkgs; [
-              hmcl
+              hmclSlim
               x11vnc
             ];
 
