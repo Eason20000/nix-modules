@@ -135,13 +135,24 @@ let
   '';
 
   ctlBins = [
+    (pkgs.writeShellScriptBin "amxcli" ''exec ${ctlScript} "$@"'')
     (pkgs.writeShellScriptBin "mcAnMuXi-clients" ''exec ${ctlScript} clients "$@"'')
     (pkgs.writeShellScriptBin "mcAnMuXi-wake" ''exec ${ctlScript} wake "$@"'')
     (pkgs.writeShellScriptBin "mcAnMuXi-force-next-boot" ''
-      exec ${ctlScript} force-next-boot "$@"
+      exec ${ctlScript} force "$@"
     '')
     (pkgs.writeShellScriptBin "mcAnMuXi-hosts" ''exec ${ctlScript} hosts "$@"'')
   ];
+
+  completionFiles = pkgs.runCommand "amxcli-completions" { } ''
+    mkdir -p \
+      $out/share/bash-completion/completions \
+      $out/share/zsh/site-functions \
+      $out/share/fish/vendor_completions.d
+    ${ctlScript} completion bash > $out/share/bash-completion/completions/amxcli
+    ${ctlScript} completion zsh > $out/share/zsh/site-functions/_amxcli
+    ${ctlScript} completion fish > $out/share/fish/vendor_completions.d/amxcli.fish
+  '';
 
   configFile = pkgs.writeText "mcAnMuXi-netboot-config.json" (
     builtins.toJSON {
@@ -611,7 +622,7 @@ in
     ];
 
     environment.etc."mcAnMuXi-netboot/config.json".source = configFile;
-    environment.systemPackages = ctlBins;
+    environment.systemPackages = ctlBins ++ [ completionFiles ];
     # Persist only the host/force state subdirectory. The parent directory
     # also holds tmpfiles-owned symlinks to the kernel/initrd/squashfs; a
     # bind mount over the parent would hide them on switch/boot.

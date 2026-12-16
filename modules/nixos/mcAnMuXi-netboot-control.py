@@ -343,7 +343,7 @@ def assign_macs_locked(macs, source, boot_id):
     return None, matched, changed
 
 
-def resolve_host_locked(target):
+def resolve_host_locked(target, strict=False):
     if target is None:
         return None
     text = str(target).strip()
@@ -360,6 +360,17 @@ def resolve_host_locked(target):
     mac = normalize_mac(text)
     if mac and mac in MAC_INDEX:
         return HOSTS["hosts"].get(MAC_INDEX[mac])
+    if len(lowered) >= 4:
+        matches = [
+            candidate
+            for host_id, candidate in HOSTS["hosts"].items()
+            if host_id.startswith(lowered)
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1 and strict:
+            ids = ", ".join(sorted(match["host_id"] for match in matches))
+            raise ApiError(409, f"ambiguous host_id prefix {text!r}: {ids}")
     return None
 
 
@@ -721,7 +732,7 @@ def register_client(form):
 
 
 def resolve_target_or_error_locked(target):
-    host = resolve_host_locked(target)
+    host = resolve_host_locked(target, strict=True)
     if not host:
         raise ApiError(404, f"unknown host target {target!r}")
     return host
@@ -738,7 +749,7 @@ def set_force_locked(payload):
     with LOCK:
         if "target" in payload:
             target = payload.get("target")
-            host = resolve_host_locked(target)
+            host = resolve_host_locked(target, strict=True)
             if host:
                 host_id = host["host_id"]
                 target_macs = list(host.get("macs") or [])
@@ -750,7 +761,7 @@ def set_force_locked(payload):
                 target_macs = [mac]
                 keys = [force_mac_key(mac)]
         elif "host_id" in payload:
-            host = resolve_host_locked(payload.get("host_id"))
+            host = resolve_host_locked(payload.get("host_id"), strict=True)
             if not host:
                 raise ApiError(404, f"unknown host {payload.get('host_id')!r}")
             host_id = host["host_id"]
@@ -848,6 +859,45 @@ def modify_macs_locked(payload):
             flush=True,
         )
         return host_public_locked(host)
+
+
+def move_mac_locked(payload):
+    macs = strict_macs([payload.get("mac")], "mac")
+    if not macs:
+        raise ApiError(400, "mac is required")
+    mac = macs[0]
+    target = payload.get("to") or payload.get("target")
+    with LOCK:
+        source_id = MAC_INDEX.get(mac)
+        if not source_id:
+            raise ApiError(404, f"MAC {mac} is not assigned to any host")
+        source = HOSTS["hosts"].get(source_id)
+        destination = resolve_target_or_error_locked(target)
+        destination_id = destination["host_id"]
+        if source_id == destination_id:
+            raise ApiError(400, f"MAC {mac} already belongs to host {destination_id}")
+        if source and len(source.get("macs") or []) <= 1:
+            raise ApiError(
+                400,
+                f"cannot move the last MAC from host {source_id}; merge or split the host instead",
+            )
+        if source:
+            source["macs"] = [item for item in source.get("macs") or [] if item != mac]
+            source["updated_at"] = time.time()
+        destination["macs"] = sorted(set(destination.get("macs") or []) | {mac})
+        destination["updated_at"] = time.time()
+        MAC_INDEX[mac] = destination_id
+        prune_conflicts_locked()
+        save_hosts_locked()
+        print(
+            f"moved MAC {mac} from host {source_id} to host {destination_id}",
+            flush=True,
+        )
+        return {
+            "source": host_public_locked(source) if source else None,
+            "host": host_public_locked(destination),
+            "mac": mac,
+        }
 
 
 def merge_hosts_locked(payload):
@@ -1095,6 +1145,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/v1/force",
                 "/v1/hosts/alias",
                 "/v1/hosts/macs",
+                "/v1/hosts/move-mac",
                 "/v1/hosts/merge",
                 "/v1/hosts/split",
                 "/v1/hosts/conflicts/dismiss",
@@ -1107,6 +1158,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = set_alias_locked(payload)
                 elif parsed.path == "/v1/hosts/macs":
                     result = modify_macs_locked(payload)
+                elif parsed.path == "/v1/hosts/move-mac":
+                    result = move_mac_locked(payload)
                 elif parsed.path == "/v1/hosts/merge":
                     result = merge_hosts_locked(payload)
                 elif parsed.path == "/v1/hosts/split":

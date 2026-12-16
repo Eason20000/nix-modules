@@ -184,18 +184,21 @@ first and falls back to `exit` only if `sanboot` fails.
 - A force-next-boot entry is keyed by host (or an unknown MAC) and consumed by
   the next decision, booting netboot directly. Host, MAC, alias, conflict, and
   force state persist across service and server restarts.
-- `mcAnMuXi-clients` lists currently registered netboot clients with host ids,
-  IPs, and reported interface names/MACs (virtual interfaces are marked and
-  excluded from identity matching). `mcAnMuXi-force-next-boot <host|alias|mac>`
-  and `mcAnMuXi-wake <host|alias|mac>` resolve persistent hosts;
-  `mcAnMuXi-wake` sets the force, broadcasts magic packets, waits for a fresh
-  registration and SSH, prints `ssh nixos@<IP>`, and with `--ssh` execs SSH
-  with host-key checking disabled because netboot client host keys change each
-  boot. `--ttl`, `--timeout`, and `--ssh-timeout` tune the wait.
-  `mcAnMuXi-hosts` manages the database: `list [--json]`, `alias <target>
-  <alias>`, `clear-alias <target>`, `add-mac`/`remove-mac`, `merge`, `split`,
-  and `dismiss-conflict`. Management endpoints are restricted to loopback;
-  decision and registration are open to the campus network.
+- `amxcli` is the unified management command: `status [--json]`, `clients
+  [--json] [--watch]`, `hosts list|show|alias|clear-alias|add-mac|remove-mac|
+  move-mac|merge|split|dismiss-conflict`, `force <target> [--ttl]`, `wake
+  <target> [--ssh] ...`, `ssh <target> [-- command...]`, and `completion
+  bash|zsh|fish`. Targets resolve full or uniquely prefixed `host_id`, alias,
+  or MAC. `move-mac` atomically transfers one MAC between hosts; `hosts show`
+  combines persistent identity and current online registration. `amxcli wake`
+  prints progress while waiting and `--ssh` uses the same SSH options as `amxcli
+  ssh` (host-key checking disabled because netboot client host keys change each
+  boot). Completions are installed for bash/zsh/fish and complete dynamic
+  targets from the running control service.
+- The legacy commands `mcAnMuXi-clients`, `mcAnMuXi-hosts`,
+  `mcAnMuXi-wake`, and `mcAnMuXi-force-next-boot` remain as wrappers around the
+  unified CLI. Management endpoints are restricted to loopback; decision and
+  registration are open to the campus network.
 - The inner netboot system has passwordless remote login for `nixos`
   (`PermitEmptyPasswords`, `PasswordAuthentication`, `KbdInteractiveAuthentication
   = false`, root SSH denied, and sshd PAM `allowNullPassword` enabled; `sudo` is

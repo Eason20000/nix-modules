@@ -277,9 +277,12 @@ collects every `netN/mac`, and uses `chain --replace --autofree` so the decision
 script is top-level and its `exit` can fall back to the firmware boot order.
 The decision/registration API and client side are implemented with Python
 stdlib (`mcAnMuXi-netboot-control.py`, `mcAnMuXi-netboot-ctl.py`,
-`mcAnMuXi-netboot-register.py`); there is no curl dependency. The control
-service owns the persistent host database and `force-next-boot` state under
-`/var/lib/mcAnMuXi-netboot/state` (persisted by
+`mcAnMuXi-netboot-register.py`); there is no curl dependency. The unified
+`amxcli` command covers status, clients, host management, force/wake, SSH, and
+shell completion output; the legacy `mcAnMuXi-*` commands are wrappers around
+it. Targets accept full or uniquely prefixed `host_id`, alias, or MAC; MAC
+movement is atomic. The control service owns the persistent host database and
+`force-next-boot` state under `/var/lib/mcAnMuXi-netboot/state` (persisted by
 `my.nixos.impermanence.extraDirectories`) and restricts management endpoints
 to loopback. Host identity is a generated `host_id` with a unique physical MAC
 index and optional unique alias; unknown hosts are auto-created, multi-MAC
