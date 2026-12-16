@@ -204,9 +204,12 @@ first and falls back to `exit` only if `sanboot` fails.
   physical means `/sys/class/net/<name>/device` exists), physical MACs, and
   global IPv4 addresses every 15 seconds. `x11vnc` autostarts in XFCE bound to
   localhost (`-localhost -nopw`, port 5900) for
-  `ssh -L 5900:127.0.0.1:5900 nixos@<IP>`, and `systemd.network.links` sets
-  `WakeOnLan=magic` for `en*`/`eth*` (matching `OriginalName`, as required by
-  `.link` files).
+  `ssh -L 5900:127.0.0.1:5900 nixos@<IP>`. Wake-on-LAN is enabled by
+  `systemd.network.links` for `en*`/`eth*` (matching `OriginalName`, as
+  required by `.link` files), plus a boot oneshot
+  `mcAnMuXi-netboot-wol` that scans `/sys/class/net/*` and runs
+  `ethtool -s <iface> wol g` on every physical non-wireless interface, so
+  renamed wired NICs are covered too.
 - The archive is `mcAnMuXi-netboot.tar` and is still expanded into
   `/home/nixos` by the inner system. The squashfs is fetched/seeded through the
   existing aria2 + opentracker path with `host_ip=<serverAddress>`.

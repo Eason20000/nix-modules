@@ -360,6 +360,21 @@ let
               };
             };
 
+            systemd.services.mcAnMuXi-netboot-wol = {
+              description = "Enable Wake-on-LAN on physical wired interfaces";
+              wantedBy = [ "multi-user.target" ];
+              after = [ "network.target" ];
+              serviceConfig.Type = "oneshot";
+              script = ''
+                for path in /sys/class/net/*; do
+                  [ -e "$path/device" ] || continue
+                  [ ! -e "$path/wireless" ] || continue
+                  iface="$(${pkgs.coreutils}/bin/basename "$path")"
+                  ${pkgs.ethtool}/bin/ethtool -s "$iface" wol g >/dev/null 2>&1 || true
+                done
+              '';
+            };
+
             environment.etc."xdg/autostart/mcAnMuXi-x11vnc.desktop".text = ''
               [Desktop Entry]
               Type=Application
