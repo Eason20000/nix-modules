@@ -351,11 +351,11 @@ let
 
             systemd.network.links = {
               "10-mcAnMuXi-wol-en" = {
-                matchConfig.Name = "en*";
+                matchConfig.OriginalName = "en*";
                 linkConfig.WakeOnLan = "magic";
               };
               "10-mcAnMuXi-wol-eth" = {
-                matchConfig.Name = "eth*";
+                matchConfig.OriginalName = "eth*";
                 linkConfig.WakeOnLan = "magic";
               };
             };

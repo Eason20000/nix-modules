@@ -205,7 +205,8 @@ first and falls back to `exit` only if `sanboot` fails.
   global IPv4 addresses every 15 seconds. `x11vnc` autostarts in XFCE bound to
   localhost (`-localhost -nopw`, port 5900) for
   `ssh -L 5900:127.0.0.1:5900 nixos@<IP>`, and `systemd.network.links` sets
-  `WakeOnLan=magic` for `en*`/`eth*`.
+  `WakeOnLan=magic` for `en*`/`eth*` (matching `OriginalName`, as required by
+  `.link` files).
 - The archive is `mcAnMuXi-netboot.tar` and is still expanded into
   `/home/nixos` by the inner system. The squashfs is fetched/seeded through the
   existing aria2 + opentracker path with `host_ip=<serverAddress>`.
