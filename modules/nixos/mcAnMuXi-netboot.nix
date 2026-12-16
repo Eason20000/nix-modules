@@ -334,8 +334,6 @@ let
               '';
             };
 
-            networking.networkmanager.wifi.scanRandMacAddress = false;
-
             services.openssh = {
               enable = true;
               settings = {

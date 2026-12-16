@@ -212,9 +212,9 @@ first and falls back to `exit` only if `sanboot` fails.
   It posts its hostname, boot id, interface list (`name`, `mac`, `physical`,
   `wireless`; physical means `/sys/class/net/<name>/device` exists), physical
   wired MACs, and global IPv4 addresses every 15 seconds. Wireless interfaces
-  are shown as `(wifi)` but never used for host identity; NetworkManager scan
-  MAC randomization is disabled as well. `amxcli hosts prune-local-macs` removes
-  stale locally-administered (random) MACs from an existing host record. `x11vnc` autostarts in XFCE bound to
+  are shown as `(wifi)` but never used for host identity, so Wi-Fi scan MAC
+  randomization is harmless. `amxcli hosts prune-local-macs` removes stale
+  locally-administered (random) MACs from an existing host record. `x11vnc` autostarts in XFCE bound to
   localhost (`-localhost -nopw`, port 5900) for
   `ssh -L 5900:127.0.0.1:5900 nixos@<IP>`. Wake-on-LAN is enabled by
   `systemd.network.links` for `en*`/`eth*` (matching `OriginalName`, as
