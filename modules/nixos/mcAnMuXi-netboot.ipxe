@@ -31,6 +31,5 @@ echo Contacting mcAnMuXi boot control server...
 chain --replace --autofree http://@SERVER@:@PORT@/decide.ipxe?${params} || goto fail
 
 :fail
-echo mcAnMuXi boot control server is unavailable
-sleep 3
-exit
+echo mcAnMuXi boot control server is unavailable; trying local UEFI boot...
+sanboot --no-describe --drive 0x80 || exit

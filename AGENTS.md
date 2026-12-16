@@ -273,12 +273,21 @@ ProxyDHCP/BINL behavior. `modules/nixos/mcAnMuXi-netboot.ipxe` retries DHCP,
 collects every `netN/mac`, and uses `chain --replace --autofree` so the decision
 script is top-level and its `exit` can fall back to the firmware boot order.
 The decision/registration API and client side are implemented with Python
-stdlib (`mcAnMuXi-netboot-control.py`, `mcAnMuXi-netboot-ctl.py`) and curl; the
-control service owns `force-next-boot` state under `/run/mcAnMuXi-netboot` and
-restricts management endpoints to loopback. Mount paths and the archive name
-must stay `mcAnMuXi-netboot` (not `mcc-netboot`): the archive is a fixed-output
-`requireFile`, so renaming changes its store path and requires re-adding the
-renamed file to the store.
+stdlib (`mcAnMuXi-netboot-control.py`, `mcAnMuXi-netboot-ctl.py`,
+`mcAnMuXi-netboot-register.py`); there is no curl dependency. The control
+service owns the persistent host database and `force-next-boot` state under
+`/var/lib/mcAnMuXi-netboot/state` (persisted by
+`my.nixos.impermanence.extraDirectories`) and restricts management endpoints
+to loopback. Host identity is a generated `host_id` with a unique physical MAC
+index and optional unique alias; unknown hosts are auto-created, multi-MAC
+registrations attach to a single matched host, and multi-host matches are
+recorded as conflicts instead of silent merges. `alias` is only emitted as
+`mcAnMuXi.hostname=` when set; unaliased hosts stay `nixos`. `machines` is
+only a first-database seed. Every local-boot path uses `sanboot --no-describe
+--drive 0x80 || exit` (first local disk, then firmware fallback). Mount paths
+and the archive name must stay `mcAnMuXi-netboot` (not `mcc-netboot`): the
+archive is a fixed-output `requireFile`, so renaming changes its store path and
+requires re-adding the renamed file to the store.
 
 The client netboot system relies on the installer profile for empty `nixos`
 passwords/passwordless sudo, overrides `PermitRootLogin` to `no`, and requires

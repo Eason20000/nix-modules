@@ -140,6 +140,7 @@ let
     (pkgs.writeShellScriptBin "mcAnMuXi-force-next-boot" ''
       exec ${ctlScript} force-next-boot "$@"
     '')
+    (pkgs.writeShellScriptBin "mcAnMuXi-hosts" ''exec ${ctlScript} hosts "$@"'')
   ];
 
   configFile = pkgs.writeText "mcAnMuXi-netboot-config.json" (
@@ -159,59 +160,17 @@ let
     }
   );
 
-  registerScript = pkgs.writeShellScript "mcAnMuXi-register" ''
-    coreutils="${pkgs.coreutils}/bin"
-    server="http://${serverAddress}:${toString cfg.controlPort}"
-    while true; do
-      target_hostname=""
-      for o in $($coreutils/cat /proc/cmdline); do
-        case "$o" in
-          mcAnMuXi.hostname=*) target_hostname="''${o#mcAnMuXi.hostname=}" ;;
-        esac
-      done
-      target_hostname="''${target_hostname:-mcAnMuXi-unknown}"
-      current_hostname="$($coreutils/cat /proc/sys/kernel/hostname 2>/dev/null || true)"
-      if [ "$current_hostname" != "$target_hostname" ]; then
-        ${pkgs.systemd}/bin/hostnamectl set-hostname "$target_hostname" >/dev/null 2>&1 || true
-      fi
-      boot_id="$($coreutils/cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown)"
-      macs=""
-      for f in /sys/class/net/*/address; do
-        [ -r "$f" ] || continue
-        iface="$($coreutils/basename "$($coreutils/dirname "$f")")"
-        [ "$iface" = "lo" ] && continue
-        mac="$($coreutils/tr 'A-F' 'a-f' < "$f" | $coreutils/tr -d '\n')"
-        case "$mac" in
-          ""|00:00:00:00:00:00) continue ;;
-        esac
-        if [ -z "$macs" ]; then
-          macs="$mac"
-        else
-          macs="$macs,$mac"
-        fi
-      done
-      ips=""
-      while read -r _ _ _ addr _; do
-        [ -n "$addr" ] || continue
-        ip="''${addr%%/*}"
-        case "$ip" in
-          127.*) continue ;;
-        esac
-        if [ -z "$ips" ]; then
-          ips="$ip"
-        else
-          ips="$ips,$ip"
-        fi
-      done < <(${pkgs.iproute2}/bin/ip -4 -o addr show scope global 2>/dev/null)
-      ${pkgs.curl}/bin/curl --silent --show-error --fail --max-time 8 \
-        --data-urlencode "hostname=$target_hostname" \
-        --data-urlencode "boot_id=$boot_id" \
-        --data-urlencode "macs=$macs" \
-        --data-urlencode "ips=$ips" \
-        "$server/v1/register" >/dev/null || true
-      $coreutils/sleep 15
-    done
-  '';
+  registerScript = pkgs.writeScript "mcAnMuXi-register" (
+    "#!${pkgs.python3.interpreter}\n"
+    +
+      lib.replaceStrings
+        [ "@SERVER@" "@IP@" ]
+        [
+          "http://${serverAddress}:${toString cfg.controlPort}"
+          "${pkgs.iproute2}/bin/ip"
+        ]
+        (builtins.readFile ./mcAnMuXi-netboot-register.py)
+  );
 
   x11vncScript = pkgs.writeShellScript "mcAnMuXi-x11vnc-start" ''
     display="$DISPLAY"
@@ -592,7 +551,7 @@ in
       example = {
         "pc-01" = [ "aa:bb:cc:dd:ee:ff" ];
       };
-      description = "Known machine hostnames mapped to their NIC MAC addresses for naming and mcAnMuXi-wake.";
+      description = "Optional one-time seed hostnames mapped to NIC MAC lists. Imported only when the persistent host database is first created; runtime host management and the CLI/API are authoritative afterwards.";
     };
 
     rules = lib.mkOption {
@@ -629,15 +588,16 @@ in
         message = "my.nixos.mcAnMuXi-netboot.server.serverAddress must be set (or set my.nixos.net.address).";
       }
       {
-        assertion = lib.all (name: builtins.match "[A-Za-z0-9-]+" name != null) (
-          builtins.attrNames cfg.machines
-        );
-        message = "my.nixos.mcAnMuXi-netboot.server.machines keys must be hostname-safe (letters, digits, hyphen).";
+        assertion = lib.all (
+          name: builtins.match "[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?" name != null
+        ) (builtins.attrNames cfg.machines);
+        message = "my.nixos.mcAnMuXi-netboot.server.machines keys must be hostname-safe (1-63 letters, digits, hyphen; no leading/trailing hyphen).";
       }
     ];
 
     environment.etc."mcAnMuXi-netboot/config.json".source = configFile;
     environment.systemPackages = ctlBins;
+    my.nixos.impermanence.extraDirectories = [ "/var/lib/mcAnMuXi-netboot" ];
 
     users.groups.mcAnMuXi-netboot = { };
     users.users.mcAnMuXi-netboot = {
@@ -661,6 +621,7 @@ in
 
     systemd.tmpfiles.rules = [
       "d /var/lib/mcAnMuXi-netboot 0755 root root -"
+      "d /var/lib/mcAnMuXi-netboot/state 0750 mcAnMuXi-netboot mcAnMuXi-netboot -"
       "L+ /var/lib/mcAnMuXi-netboot/nix-store.squashfs.torrent - - - - ${squashfsTorrent}"
       "L+ /var/lib/mcAnMuXi-netboot/nix-store.squashfs - - - - ${sys.config.system.build.squashfsStore}"
       "L+ /var/lib/mcAnMuXi-netboot/bzImage - - - - ${sys.config.system.build.kernel}/bzImage"
@@ -686,11 +647,9 @@ in
       ];
       wants = [ "mcAnMuXi-netboot-files.service" ];
       serviceConfig = {
-        ExecStart = "${controlScript} --config /etc/mcAnMuXi-netboot/config.json --state-dir /run/mcAnMuXi-netboot";
+        ExecStart = "${controlScript} --config /etc/mcAnMuXi-netboot/config.json --state-dir /var/lib/mcAnMuXi-netboot/state";
         Restart = "always";
         RestartSec = 3;
-        RuntimeDirectory = "mcAnMuXi-netboot";
-        RuntimeDirectoryMode = "0700";
         UMask = "0077";
         User = "mcAnMuXi-netboot";
         Group = "mcAnMuXi-netboot";

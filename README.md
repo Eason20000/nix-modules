@@ -143,8 +143,10 @@ adding desktop services.
 club machines. It keeps pixiecore for the low-level ProxyDHCP/TFTP behavior and
 only swaps the 64-bit UEFI iPXE binary for a locally built iPXE with an embedded
 script (`--ipxe-efi64`); it does not use dnsmasq. The embedded script retries
-DHCP, collects every `netN/mac`, and chains `--replace` to the control server so
-an iPXE `exit` returns to the firmware boot order.
+DHCP, collects every `netN/mac`, and chains `--replace` to the control server.
+Every local-boot path (local action, menu timeout/selection, netboot failure,
+and DHCP/control-server failure) tries `sanboot --no-describe --drive 0x80`
+first and falls back to `exit` only if `sanboot` fails.
 
 - `serverAddress` defaults to the address part of `my.nixos.net.address`;
   `prefixLength` (24) derives the Wake-on-LAN broadcast address unless
@@ -154,34 +156,52 @@ an iPXE `exit` returns to the firmware boot order.
 - Pixiecore still handles ProxyDHCP on 67, TFTP on 69, and HTTP on 80. No DHCP
   bind is made (`dhcpNoBind`); clients must share the L2 segment and the campus
   DHCP must not publish PXE options or do DHCP snooping.
-- `machines` maps hostname-safe names to MAC lists. A client gets its matched
-  machine name as `mcAnMuXi.hostname=...` on the kernel command line; an
-  unmatched client uses `mcAnMuXi-<last6 of the first sorted MAC>`.
+- Hosts are stored in a persistent runtime-editable database at
+  `/var/lib/mcAnMuXi-netboot/state` (declared through
+  `my.nixos.impermanence.extraDirectories`, service user
+  `mcAnMuXi-netboot`). Each host has a stable generated `host_id`, a unique
+  list of physical MACs, and an optional unique hostname-safe `alias`. Unknown
+  machines are created automatically from PXE or OS registration; a single
+  matching `host_id` absorbs newly seen physical MACs. If one report matches
+  multiple existing hosts, the server records a conflict and does not
+  auto-merge them.
+- `alias` is used as the client hostname: only when it is set does the
+  decision include `mcAnMuXi.hostname=<alias>` on the kernel command line. A
+  host without an alias keeps the netboot default hostname `nixos`; no
+  synthetic name is generated. `machines` is only a one-time seed for the
+  initial database creation and never overrides runtime edits.
 - `rules` are evaluated in order, first match wins. A matcher supports `macs`
   (any NIC hits), `time` (`start`/`end` HH:MM, `weekdays` ISO 1-7, `tz` default
   `Asia/Shanghai`), and recursive `any` / `all` / `not`. An empty matcher
   matches everyone. Actions are `netboot` (boot directly), `menu` (iPXE menu
-  with netboot and local entries), and `local` (`exit` to firmware). The menu
-  times out after `menuTimeout` seconds (10) to local boot; unmatched clients
-  use `defaultAction` (`menu`).
-- A force-next-boot entry is consumed by the next decision that includes one
-  of its MACs and boots netboot directly. Runtime state lives in
-  `/run/mcAnMuXi-netboot` as the `mcAnMuXi-netboot` service user.
-- `mcAnMuXi-clients` lists currently registered netboot clients;
-  `mcAnMuXi-force-next-boot <machine|mac>` sets the one-shot force;
-  `mcAnMuXi-wake <machine|mac>` sets the force, broadcasts magic packets, waits
-  for a fresh registration and SSH, prints `ssh nixos@<IP>`, and with `--ssh`
-  execs it. `--ttl`, `--timeout`, and `--ssh-timeout` tune the wait. Management
-  endpoints are restricted to loopback; decision and registration are open to
-  the campus network.
+  with netboot and local entries), and `local` (try `sanboot`, then `exit`).
+  The menu times out after `menuTimeout` seconds (10) to local boot; unmatched
+  clients use `defaultAction` (`menu`).
+- A force-next-boot entry is keyed by host (or an unknown MAC) and consumed by
+  the next decision, booting netboot directly. Host, MAC, alias, conflict, and
+  force state persist across service and server restarts.
+- `mcAnMuXi-clients` lists currently registered netboot clients with host ids,
+  IPs, and reported interface names/MACs (virtual interfaces are marked and
+  excluded from identity matching). `mcAnMuXi-force-next-boot <host|alias|mac>`
+  and `mcAnMuXi-wake <host|alias|mac>` resolve persistent hosts;
+  `mcAnMuXi-wake` sets the force, broadcasts magic packets, waits for a fresh
+  registration and SSH, prints `ssh nixos@<IP>`, and with `--ssh` execs SSH
+  with host-key checking disabled because netboot client host keys change each
+  boot. `--ttl`, `--timeout`, and `--ssh-timeout` tune the wait.
+  `mcAnMuXi-hosts` manages the database: `list [--json]`, `alias <target>
+  <alias>`, `clear-alias <target>`, `add-mac`/`remove-mac`, `merge`, `split`,
+  and `dismiss-conflict`. Management endpoints are restricted to loopback;
+  decision and registration are open to the campus network.
 - The inner netboot system has passwordless remote login for `nixos`
   (`PermitEmptyPasswords`, `PasswordAuthentication`, `KbdInteractiveAuthentication
   = false`, root SSH denied, and sshd PAM `allowNullPassword` enabled; `sudo` is
   passwordless from the installer profile).
-  It posts its hostname, boot id, all non-loopback MACs, and global IPv4
-  addresses every 15 seconds. `x11vnc` autostarts in XFCE bound to localhost
-  (`-localhost -nopw`, port 5900) for `ssh -L 5900:127.0.0.1:5900 nixos@<IP>`,
-  and `systemd.network.links` sets `WakeOnLan=magic` for `en*`/`eth*`.
+  It posts its hostname, boot id, interface list (`name`, `mac`, `physical`;
+  physical means `/sys/class/net/<name>/device` exists), physical MACs, and
+  global IPv4 addresses every 15 seconds. `x11vnc` autostarts in XFCE bound to
+  localhost (`-localhost -nopw`, port 5900) for
+  `ssh -L 5900:127.0.0.1:5900 nixos@<IP>`, and `systemd.network.links` sets
+  `WakeOnLan=magic` for `en*`/`eth*`.
 - The archive is `mcAnMuXi-netboot.tar` and is still expanded into
   `/home/nixos` by the inner system. The squashfs is fetched/seeded through the
   existing aria2 + opentracker path with `host_ip=<serverAddress>`.

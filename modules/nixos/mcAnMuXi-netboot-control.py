@@ -1,10 +1,12 @@
 import argparse
+import hashlib
 import ipaddress
 import json
 import os
 import re
 import threading
 import time
+import uuid
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -15,20 +17,34 @@ except ImportError:  # pragma: no cover - Python 3.9+ always has it
     ZoneInfo = None
 
 MAC_RE = re.compile(r"^[0-9a-f]{2}(?::[0-9a-f]{2}){5}$")
-HOSTNAME_RE = re.compile(r"[^A-Za-z0-9-]+")
+ALIAS_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 REGISTRATION_TTL = 120.0
 
 CONFIG = {}
-STATE_DIR = "/run/mcAnMuXi-netboot"
+STATE_DIR = "/var/lib/mcAnMuXi-netboot/state"
+HOSTS_FILE = ""
 FORCE_FILE = ""
+HOSTS = {"version": 1, "hosts": {}, "conflicts": []}
+MAC_INDEX = {}
 REGISTRATIONS = {}
 FORCE = {}
 LOCK = threading.Lock()
 
 
+class ApiError(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
 def normalize_mac(value):
-    value = value.strip().lower().replace("-", ":")
-    return value if MAC_RE.match(value) else None
+    value = str(value).strip().lower().replace("-", ":")
+    if not MAC_RE.match(value):
+        return None
+    if value == "00:00:00:00:00:00":
+        return None
+    return value
 
 
 def normalize_macs(values):
@@ -36,27 +52,374 @@ def normalize_macs(values):
         values = re.split(r"[,\s]+", values)
     result = []
     for value in values or []:
-        mac = normalize_mac(str(value))
+        mac = normalize_mac(value)
         if mac and mac not in result:
             result.append(mac)
     return result
 
 
-def hostname_for_macs(macs):
-    mac_set = set(macs)
-    for name, machine_macs in CONFIG.get("machines", {}).items():
-        if mac_set & set(normalize_macs(machine_macs)):
-            return sanitize_hostname(name)
-    if macs:
-        suffix = sorted(macs)[0].replace(":", "")[-6:]
-    else:
-        suffix = "000000"
-    return f"mcAnMuXi-{suffix}"
+def strict_macs(values, field):
+    if values is None:
+        return []
+    if isinstance(values, str):
+        values = re.split(r"[,\s]+", values)
+    if not isinstance(values, list):
+        raise ApiError(400, f"{field} must be a list of MAC addresses")
+    result = []
+    for value in values:
+        if value is None or str(value).strip() == "":
+            continue
+        mac = normalize_mac(value)
+        if not mac:
+            raise ApiError(400, f"invalid MAC address in {field}: {value!r}")
+        if mac not in result:
+            result.append(mac)
+    return result
 
 
-def sanitize_hostname(name):
-    name = HOSTNAME_RE.sub("-", str(name)).strip("-")
-    return name[:63] or "mcAnMuXi-000000"
+def normalize_alias(value):
+    if value is None:
+        return None
+    name = str(value).strip()
+    if not name:
+        return None
+    if not ALIAS_RE.match(name):
+        raise ApiError(
+            400,
+            "alias must be 1-63 hostname-safe characters (letters, digits, hyphen) "
+            "and must not start or end with a hyphen",
+        )
+    return name
+
+
+def empty_hosts():
+    return {"version": 1, "hosts": {}, "conflicts": []}
+
+
+def backup_corrupt_file(path):
+    try:
+        os.replace(path, f"{path}.corrupt.{int(time.time())}")
+    except OSError as exc:
+        print(f"warning: could not back up corrupt state {path}: {exc}", flush=True)
+
+
+def rebuild_index_locked():
+    MAC_INDEX.clear()
+    seen_aliases = {}
+    for host_id, host in HOSTS["hosts"].items():
+        cleaned = []
+        for mac in sorted(set(normalize_macs(host.get("macs") or []))):
+            owner = MAC_INDEX.get(mac)
+            if owner and owner != host_id:
+                print(
+                    f"warning: duplicate MAC {mac} on {host_id} and {owner}; keeping {owner}",
+                    flush=True,
+                )
+                continue
+            MAC_INDEX[mac] = host_id
+            cleaned.append(mac)
+        host["macs"] = cleaned
+        alias = host.get("alias")
+        if alias:
+            key = alias.lower()
+            owner = seen_aliases.get(key)
+            if owner and owner != host_id:
+                print(
+                    f"warning: duplicate alias {alias!r} on {host_id} and {owner}; clearing {host_id}",
+                    flush=True,
+                )
+                host["alias"] = None
+            else:
+                seen_aliases[key] = host_id
+
+
+def load_hosts_locked():
+    global HOSTS
+    try:
+        with open(HOSTS_FILE, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except FileNotFoundError:
+        HOSTS = empty_hosts()
+        return
+    except (json.JSONDecodeError, OSError) as exc:
+        print(f"warning: cannot read host database {HOSTS_FILE}: {exc}", flush=True)
+        backup_corrupt_file(HOSTS_FILE)
+        HOSTS = empty_hosts()
+        return
+
+    if not isinstance(data, dict) or not isinstance(data.get("hosts"), dict):
+        print(f"warning: invalid host database {HOSTS_FILE}; resetting", flush=True)
+        backup_corrupt_file(HOSTS_FILE)
+        HOSTS = empty_hosts()
+        return
+
+    hosts = {}
+    for host_id, raw in data["hosts"].items():
+        if not isinstance(raw, dict) or not isinstance(host_id, str):
+            continue
+        try:
+            alias = normalize_alias(raw.get("alias")) if raw.get("alias") else None
+        except ApiError:
+            alias = None
+        now = time.time()
+        hosts[host_id] = {
+            "host_id": host_id,
+            "macs": sorted(set(normalize_macs(raw.get("macs") or []))),
+            "alias": alias,
+            "created_at": raw.get("created_at") or now,
+            "updated_at": raw.get("updated_at") or raw.get("created_at") or now,
+        }
+
+    conflicts = []
+    for raw in data.get("conflicts") or []:
+        if not isinstance(raw, dict):
+            continue
+        host_ids = sorted({str(item) for item in raw.get("host_ids") or []})
+        macs = sorted(set(normalize_macs(raw.get("macs") or [])))
+        if len(host_ids) < 2:
+            continue
+        conflict_id = conflict_id_for(host_ids, macs)
+        conflicts.append(
+            {
+                "id": conflict_id,
+                "host_ids": host_ids,
+                "macs": macs,
+                "source": str(raw.get("source") or ""),
+                "last_boot_id": raw.get("last_boot_id"),
+                "first_seen": raw.get("first_seen") or time.time(),
+                "last_seen": raw.get("last_seen") or raw.get("first_seen") or time.time(),
+                "count": int(raw.get("count") or 1),
+            }
+        )
+    HOSTS = {"version": 1, "hosts": hosts, "conflicts": conflicts}
+    rebuild_index_locked()
+
+
+def atomic_write_json(path, payload):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    tmp = f"{path}.tmp.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, sort_keys=True, indent=2)
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, path)
+
+
+def save_hosts_locked():
+    atomic_write_json(HOSTS_FILE, HOSTS)
+
+
+def seed_hosts_if_needed_locked():
+    if os.path.exists(HOSTS_FILE):
+        return
+    now = time.time()
+    for name, raw_macs in sorted(CONFIG.get("machines", {}).items()):
+        try:
+            alias = normalize_alias(name)
+        except ApiError:
+            print(f"warning: ignoring invalid seed machine alias {name!r}", flush=True)
+            continue
+        macs = [
+            mac
+            for mac in sorted(set(normalize_macs(raw_macs or [])))
+            if mac not in MAC_INDEX
+        ]
+        if not alias or not macs:
+            continue
+        host_id = uuid.uuid4().hex
+        HOSTS["hosts"][host_id] = {
+            "host_id": host_id,
+            "macs": macs,
+            "alias": alias,
+            "created_at": now,
+            "updated_at": now,
+        }
+        for mac in macs:
+            MAC_INDEX[mac] = host_id
+    save_hosts_locked()
+
+
+def conflict_id_for(host_ids, macs):
+    payload = ",".join(sorted(host_ids)) + "|" + ",".join(sorted(macs))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
+
+
+def record_conflict_locked(host_ids, macs, source, boot_id):
+    host_ids = sorted(set(host_ids))
+    macs = sorted(set(macs))
+    conflict_id = conflict_id_for(host_ids, macs)
+    for conflict in HOSTS["conflicts"]:
+        if conflict["id"] == conflict_id:
+            conflict["last_seen"] = time.time()
+            conflict["count"] = int(conflict.get("count") or 0) + 1
+            conflict["source"] = source
+            conflict["last_boot_id"] = boot_id
+            return
+    now = time.time()
+    HOSTS["conflicts"].append(
+        {
+            "id": conflict_id,
+            "host_ids": host_ids,
+            "macs": macs,
+            "source": source,
+            "last_boot_id": boot_id,
+            "first_seen": now,
+            "last_seen": now,
+            "count": 1,
+        }
+    )
+    print(
+        f"conflict: MACs {','.join(macs)} match multiple hosts "
+        f"{','.join(host_ids)} from {source}; not merging automatically",
+        flush=True,
+    )
+
+
+def prune_conflicts_locked():
+    kept = []
+    for conflict in HOSTS["conflicts"]:
+        owners = {
+            MAC_INDEX[mac]
+            for mac in conflict.get("macs", [])
+            if mac in MAC_INDEX
+        }
+        existing = {
+            host_id
+            for host_id in conflict.get("host_ids", [])
+            if host_id in HOSTS["hosts"]
+        }
+        if len(owners | existing) >= 2:
+            kept.append(conflict)
+    HOSTS["conflicts"] = kept
+
+
+def assign_macs_locked(macs, source, boot_id):
+    macs = sorted(set(macs))
+    if not macs:
+        return None, [], False
+    matched = sorted({MAC_INDEX[mac] for mac in macs if mac in MAC_INDEX})
+    new_macs = [mac for mac in macs if mac not in MAC_INDEX]
+
+    if not matched:
+        host_id = uuid.uuid4().hex
+        now = time.time()
+        HOSTS["hosts"][host_id] = {
+            "host_id": host_id,
+            "macs": macs,
+            "alias": None,
+            "created_at": now,
+            "updated_at": now,
+        }
+        for mac in macs:
+            MAC_INDEX[mac] = host_id
+        print(
+            f"created host {host_id} from {source} macs={','.join(macs)}",
+            flush=True,
+        )
+        return host_id, [], True
+
+    if len(matched) == 1:
+        host_id = matched[0]
+        if not new_macs:
+            return host_id, [], False
+        host = HOSTS["hosts"][host_id]
+        host["macs"] = sorted(set(host.get("macs") or []) | set(new_macs))
+        host["updated_at"] = time.time()
+        for mac in new_macs:
+            MAC_INDEX[mac] = host_id
+        print(
+            f"attached macs={','.join(new_macs)} to host {host_id} from {source}",
+            flush=True,
+        )
+        return host_id, [], True
+
+    previous = len(HOSTS["conflicts"])
+    record_conflict_locked(matched, macs, source, boot_id)
+    changed = True
+    if len(HOSTS["conflicts"]) == previous:
+        # Existing conflict updated its counters; persist the update too.
+        changed = True
+    return None, matched, changed
+
+
+def resolve_host_locked(target):
+    if target is None:
+        return None
+    text = str(target).strip()
+    if not text:
+        return None
+    host = HOSTS["hosts"].get(text)
+    if host:
+        return host
+    lowered = text.lower()
+    for candidate in HOSTS["hosts"].values():
+        alias = candidate.get("alias")
+        if alias and alias.lower() == lowered:
+            return candidate
+    mac = normalize_mac(text)
+    if mac and mac in MAC_INDEX:
+        return HOSTS["hosts"].get(MAC_INDEX[mac])
+    return None
+
+
+def force_host_key(host_id):
+    return f"host:{host_id}"
+
+
+def force_mac_key(mac):
+    return f"mac:{mac}"
+
+
+def load_force_locked():
+    FORCE.clear()
+    try:
+        with open(FORCE_FILE, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return
+    if not isinstance(data, dict):
+        return
+    now = time.time()
+    for raw_key, raw_expiry in data.items():
+        key = str(raw_key)
+        if not key.startswith(("host:", "mac:")):
+            mac = normalize_mac(key)
+            if not mac:
+                continue
+            key = force_mac_key(mac)
+        try:
+            expiry = float(raw_expiry or 0)
+        except (TypeError, ValueError):
+            expiry = 0.0
+        if expiry == 0 or expiry > now:
+            FORCE[key] = expiry
+
+
+def save_force_locked():
+    atomic_write_json(FORCE_FILE, FORCE)
+
+
+def prune_force_locked(now_ts):
+    expired = [key for key, expiry in FORCE.items() if expiry and expiry <= now_ts]
+    if expired:
+        for key in expired:
+            FORCE.pop(key, None)
+        save_force_locked()
+
+
+def consume_force_locked(host_id, macs):
+    keys = []
+    if host_id:
+        keys.append(force_host_key(host_id))
+    keys.extend(force_mac_key(mac) for mac in macs)
+    matched = [key for key in keys if key in FORCE]
+    if not matched:
+        return False
+    for key in matched:
+        FORCE.pop(key, None)
+    save_force_locked()
+    return True
 
 
 def now_in_tz(tz_name):
@@ -110,54 +473,18 @@ def match_node(node, macs, now_ts):
     return True
 
 
-def load_force():
-    try:
-        with open(FORCE_FILE, encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
-        return
-    if not isinstance(data, dict):
-        return
-    now = time.time()
-    for raw_mac, raw_expiry in data.items():
-        mac = normalize_mac(str(raw_mac))
-        if not mac:
-            continue
-        try:
-            expiry = float(raw_expiry or 0)
-        except (TypeError, ValueError):
-            expiry = 0
-        if expiry == 0 or expiry > now:
-            FORCE[mac] = expiry
-
-
-def save_force_locked():
-    os.makedirs(STATE_DIR, exist_ok=True)
-    tmp = f"{FORCE_FILE}.tmp"
-    with open(tmp, "w", encoding="utf-8") as handle:
-        json.dump(FORCE, handle, sort_keys=True, indent=2)
-    os.replace(tmp, FORCE_FILE)
-
-
-def prune_force_locked(now_ts):
-    expired = [mac for mac, expiry in FORCE.items() if expiry and expiry <= now_ts]
-    if expired:
-        for mac in expired:
-            FORCE.pop(mac, None)
-        save_force_locked()
-
-
 def decide(macs):
-    hostname = hostname_for_macs(macs)
-    mac_set = set(macs)
+    macs = sorted(set(macs))
     with LOCK:
         now_ts = time.time()
         prune_force_locked(now_ts)
-        forced = [mac for mac in mac_set if mac in FORCE]
-        if forced:
-            for mac in forced:
-                FORCE.pop(mac, None)
-            save_force_locked()
+        host_id, conflict_hosts, changed = assign_macs_locked(macs, "decide", None)
+        if changed:
+            save_hosts_locked()
+        alias = None
+        if host_id:
+            alias = HOSTS["hosts"].get(host_id, {}).get("alias")
+        if consume_force_locked(host_id, macs):
             action = "netboot"
             reason = "force-next-boot"
         else:
@@ -172,17 +499,20 @@ def decide(macs):
             if action is None:
                 action = CONFIG.get("defaultAction", "menu")
     print(
-        f"decide macs={','.join(macs) or '-'} hostname={hostname} action={action} reason={reason}",
+        f"decide macs={','.join(macs) or '-'} host_id={host_id or '-'} "
+        f"alias={alias or '-'} conflict={','.join(conflict_hosts) or '-'} "
+        f"action={action} reason={reason}",
         flush=True,
     )
-    return hostname, action, reason
+    return host_id, alias, action, reason
 
 
 def boot_script_lines(hostname):
     server = CONFIG["serverAddress"]
     port = CONFIG["httpPort"]
-    base = CONFIG.get("kernelCmdline", "").strip()
-    cmdline = f"{base} mcAnMuXi.hostname={hostname}".strip()
+    cmdline = CONFIG.get("kernelCmdline", "").strip()
+    if hostname:
+        cmdline = f"{cmdline} mcAnMuXi.hostname={hostname}".strip()
     return [
         f"kernel --name kernel http://{server}:{port}/bzImage",
         f"initrd --name initrd0 http://{server}:{port}/initrd",
@@ -190,13 +520,19 @@ def boot_script_lines(hostname):
     ]
 
 
+LOCAL_BOOT_LINES = [
+    "echo mcAnMuXi: trying local UEFI boot...",
+    "sanboot --no-describe --drive 0x80 || exit",
+]
+
+
 def ipxe_script(hostname, action):
+    label = hostname or "unassigned"
     if action == "local":
         return "\n".join(
             [
                 "#!ipxe",
-                "echo Continuing UEFI boot order...",
-                "exit",
+                *LOCAL_BOOT_LINES,
                 "",
             ]
         )
@@ -204,11 +540,10 @@ def ipxe_script(hostname, action):
         return "\n".join(
             [
                 "#!ipxe",
-                f"echo mcAnMuXi: booting NixOS netboot ({hostname})...",
+                f"echo mcAnMuXi: booting NixOS netboot ({label})...",
                 *boot_script_lines(hostname),
                 "echo mcAnMuXi: kernel boot failed",
-                "sleep 3",
-                "exit",
+                *LOCAL_BOOT_LINES,
                 "",
             ]
         )
@@ -216,21 +551,48 @@ def ipxe_script(hostname, action):
     return "\n".join(
         [
             "#!ipxe",
-            f"menu MC An Mu Xi netboot - {hostname}",
+            f"menu MC An Mu Xi netboot - {label}",
             "item netboot Boot NixOS netboot (SSH + desktop)",
-            "item local Continue UEFI boot order",
+            "item local Boot local system (UEFI)",
             f"choose --default local --timeout {timeout_ms} action && goto ${{action}} || goto local",
             ":netboot",
-            f"echo mcAnMuXi: booting NixOS netboot ({hostname})...",
+            f"echo mcAnMuXi: booting NixOS netboot ({label})...",
             *boot_script_lines(hostname),
             "echo mcAnMuXi: kernel boot failed",
             "goto local",
             ":local",
-            "echo Continuing UEFI boot order...",
-            "exit",
+            *LOCAL_BOOT_LINES,
             "",
         ]
     )
+
+
+def host_public_locked(host):
+    return {
+        "host_id": host["host_id"],
+        "macs": list(host.get("macs") or []),
+        "alias": host.get("alias"),
+        "created_at": host.get("created_at"),
+        "updated_at": host.get("updated_at"),
+    }
+
+
+def hosts_payload():
+    with LOCK:
+        hosts = [host_public_locked(host) for host in HOSTS["hosts"].values()]
+        hosts.sort(
+            key=lambda item: (
+                (item.get("alias") or "").lower(),
+                item["host_id"],
+            )
+        )
+        conflicts = []
+        for conflict in HOSTS["conflicts"]:
+            item = dict(conflict)
+            item["host_ids"] = list(conflict.get("host_ids") or [])
+            item["macs"] = list(conflict.get("macs") or [])
+            conflicts.append(item)
+        return {"hosts": hosts, "conflicts": conflicts}
 
 
 def clients_payload():
@@ -246,10 +608,395 @@ def clients_payload():
         clients = []
         for client in REGISTRATIONS.values():
             item = dict(client)
+            item["interfaces"] = [dict(iface) for iface in client.get("interfaces") or []]
+            item["macs"] = list(client.get("macs") or [])
+            item["ips"] = list(client.get("ips") or [])
+            host_id = client.get("host_id")
+            host = HOSTS["hosts"].get(host_id) if host_id else None
+            if host:
+                item["alias"] = host.get("alias")
+                item["hostname"] = host.get("alias") or client.get("reported_hostname") or ""
+            else:
+                item["alias"] = None
+                item["hostname"] = client.get("reported_hostname") or ""
             item["age"] = round(max(0.0, now_ts - client["last_seen"]), 1)
             clients.append(item)
-    clients.sort(key=lambda item: (item.get("hostname", ""), item.get("boot_id", "")))
+    clients.sort(
+        key=lambda item: (
+            (item.get("hostname") or "").lower(),
+            item.get("host_id") or "",
+            item.get("boot_id") or "",
+        )
+    )
     return {"clients": clients}
+
+
+def parse_interfaces_field(form):
+    if "interfaces" not in form:
+        return None
+    raw_values = form.get("interfaces") or [""]
+    try:
+        parsed = json.loads(raw_values[0] or "[]")
+    except json.JSONDecodeError:
+        raise ApiError(400, "interfaces must be a JSON array")
+    if not isinstance(parsed, list):
+        raise ApiError(400, "interfaces must be a JSON array")
+    interfaces = []
+    for raw in parsed:
+        if not isinstance(raw, dict):
+            continue
+        name = str(raw.get("name") or "").strip()[:64]
+        mac = normalize_mac(raw.get("mac") or "")
+        if not mac:
+            continue
+        physical = raw.get("physical") is True
+        interfaces.append({"name": name, "mac": mac, "physical": physical})
+    return interfaces
+
+
+def register_client(form):
+    interfaces = parse_interfaces_field(form)
+    if interfaces is None:
+        macs = sorted(set(normalize_macs((form.get("macs") or [""])[0])))
+        interfaces = []
+    else:
+        macs = sorted({iface["mac"] for iface in interfaces if iface["physical"]})
+    if not macs:
+        raise ApiError(400, "no valid physical MAC address")
+
+    reported_hostname = (form.get("hostname") or [""])[0].strip()[:128]
+    boot_id = (form.get("boot_id") or [""])[0].strip()[:128]
+    if not boot_id:
+        boot_id = f"session-{uuid.uuid4().hex}"
+    ips = []
+    for raw_ip in re.split(r"[,\s]+", (form.get("ips") or [""])[0]):
+        if not raw_ip:
+            continue
+        try:
+            parsed_ip = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            continue
+        if not isinstance(parsed_ip, ipaddress.IPv4Address):
+            continue
+        ip = str(parsed_ip)
+        if ip not in ips:
+            ips.append(ip)
+
+    now_ts = time.time()
+    with LOCK:
+        host_id, conflict_hosts, changed = assign_macs_locked(
+            macs, "register", boot_id
+        )
+        if changed:
+            save_hosts_locked()
+        host = HOSTS["hosts"].get(host_id) if host_id else None
+        alias = host.get("alias") if host else None
+        previous = REGISTRATIONS.get(boot_id)
+        REGISTRATIONS[boot_id] = {
+            "host_id": host_id,
+            "reported_hostname": reported_hostname,
+            "boot_id": boot_id,
+            "macs": macs,
+            "interfaces": interfaces,
+            "ips": ips,
+            "conflict": host_id is None,
+            "conflict_hosts": conflict_hosts,
+            "first_seen": previous["first_seen"] if previous else now_ts,
+            "last_seen": now_ts,
+        }
+    print(
+        f"register hostname={reported_hostname or '-'} host_id={host_id or '-'} "
+        f"alias={alias or '-'} boot_id={boot_id} ips={','.join(ips) or '-'} "
+        f"macs={','.join(macs)}"
+        + (f" conflict={','.join(conflict_hosts)}" if conflict_hosts else ""),
+        flush=True,
+    )
+    return {
+        "ok": True,
+        "host_id": host_id,
+        "alias": alias,
+        "macs": macs,
+        "conflict": host_id is None,
+    }
+
+
+def resolve_target_or_error_locked(target):
+    host = resolve_host_locked(target)
+    if not host:
+        raise ApiError(404, f"unknown host target {target!r}")
+    return host
+
+
+def set_force_locked(payload):
+    try:
+        ttl = float(payload.get("ttl", 600))
+    except (TypeError, ValueError):
+        raise ApiError(400, "ttl must be a number")
+    expiry = time.time() + ttl if ttl > 0 else 0.0
+    target_macs = []
+    host_id = None
+    with LOCK:
+        if "target" in payload:
+            target = payload.get("target")
+            host = resolve_host_locked(target)
+            if host:
+                host_id = host["host_id"]
+                target_macs = list(host.get("macs") or [])
+                keys = [force_host_key(host_id)]
+            else:
+                mac = normalize_mac(target)
+                if not mac:
+                    raise ApiError(404, f"unknown host target {target!r}")
+                target_macs = [mac]
+                keys = [force_mac_key(mac)]
+        elif "host_id" in payload:
+            host = resolve_host_locked(payload.get("host_id"))
+            if not host:
+                raise ApiError(404, f"unknown host {payload.get('host_id')!r}")
+            host_id = host["host_id"]
+            target_macs = list(host.get("macs") or [])
+            keys = [force_host_key(host_id)]
+        else:
+            macs = strict_macs(payload.get("macs") or [], "macs")
+            if not macs:
+                raise ApiError(400, "no valid MAC address")
+            target_macs = macs
+            keys = [force_mac_key(mac) for mac in macs]
+        prune_force_locked(time.time())
+        for key in keys:
+            FORCE[key] = expiry
+        save_force_locked()
+    print(
+        f"force-next-boot host_id={host_id or '-'} macs={','.join(target_macs)} "
+        f"ttl={ttl:g}",
+        flush=True,
+    )
+    return {
+        "ok": True,
+        "host_id": host_id,
+        "macs": target_macs,
+        "expiry": expiry,
+    }
+
+
+def set_alias_locked(payload):
+    target = payload.get("target") or payload.get("host_id")
+    with LOCK:
+        host = resolve_target_or_error_locked(target)
+        alias = normalize_alias(payload.get("alias"))
+        if alias:
+            for other in HOSTS["hosts"].values():
+                if other["host_id"] == host["host_id"]:
+                    continue
+                other_alias = other.get("alias")
+                if other_alias and other_alias.lower() == alias.lower():
+                    raise ApiError(
+                        409,
+                        f"alias {alias!r} is already used by host {other['host_id']}",
+                    )
+        host["alias"] = alias
+        host["updated_at"] = time.time()
+        save_hosts_locked()
+        print(
+            f"host {host['host_id']} alias set to {alias or '-'}",
+            flush=True,
+        )
+        return host_public_locked(host)
+
+
+def modify_macs_locked(payload):
+    target = payload.get("target") or payload.get("host_id")
+    add = strict_macs(payload.get("add") or [], "add")
+    remove = strict_macs(payload.get("remove") or [], "remove")
+    if set(add) & set(remove):
+        raise ApiError(400, "cannot add and remove the same MAC in one request")
+    if not add and not remove:
+        raise ApiError(400, "specify add and/or remove MACs")
+    with LOCK:
+        host = resolve_target_or_error_locked(target)
+        host_id = host["host_id"]
+        current = set(host.get("macs") or [])
+        for mac in remove:
+            if mac not in current:
+                raise ApiError(400, f"MAC {mac} is not assigned to host {host_id}")
+        remaining = current - set(remove)
+        if remove and not remaining and not add:
+            raise ApiError(
+                400,
+                "cannot remove the last MAC from a host; merge or split the host instead",
+            )
+        for mac in add:
+            owner = MAC_INDEX.get(mac)
+            if owner and owner != host_id:
+                raise ApiError(
+                    409,
+                    f"MAC {mac} belongs to host {owner}; merge or move it first",
+                )
+        updated = sorted(remaining | set(add))
+        if not updated:
+            raise ApiError(400, "host would have no MAC addresses")
+        for mac in remove:
+            MAC_INDEX.pop(mac, None)
+        for mac in add:
+            MAC_INDEX[mac] = host_id
+        host["macs"] = updated
+        host["updated_at"] = time.time()
+        prune_conflicts_locked()
+        save_hosts_locked()
+        print(
+            f"host {host_id} macs updated to {','.join(updated)}",
+            flush=True,
+        )
+        return host_public_locked(host)
+
+
+def merge_hosts_locked(payload):
+    into_target = payload.get("into")
+    raw_from = payload.get("from") or []
+    if isinstance(raw_from, str):
+        raw_from = [raw_from]
+    if not isinstance(raw_from, list) or not raw_from:
+        raise ApiError(400, "from must be a non-empty list of host targets")
+    with LOCK:
+        into = resolve_target_or_error_locked(into_target)
+        into_id = into["host_id"]
+        absorbed = []
+        seen = {into_id}
+        for raw_target in raw_from:
+            host = resolve_target_or_error_locked(raw_target)
+            if host["host_id"] in seen:
+                raise ApiError(400, f"duplicate host target {raw_target!r}")
+            seen.add(host["host_id"])
+            absorbed.append(host)
+        merged_hosts = [into, *absorbed]
+        if "alias" in payload:
+            alias = normalize_alias(payload.get("alias"))
+            if alias:
+                for other in HOSTS["hosts"].values():
+                    if other["host_id"] in seen:
+                        continue
+                    other_alias = other.get("alias")
+                    if other_alias and other_alias.lower() == alias.lower():
+                        raise ApiError(
+                            409,
+                            f"alias {alias!r} is already used by host {other['host_id']}",
+                        )
+        else:
+            aliases = [host.get("alias") for host in merged_hosts if host.get("alias")]
+            unique = {alias.lower() for alias in aliases}
+            if len(unique) > 1:
+                raise ApiError(
+                    409,
+                    "hosts have different aliases; pass alias explicitly (or clear it)",
+                )
+            alias = aliases[0] if aliases else None
+
+        combined_macs = sorted(
+            {mac for host in merged_hosts for mac in host.get("macs") or []}
+        )
+        into["macs"] = combined_macs
+        into["alias"] = alias
+        into["updated_at"] = time.time()
+        into["created_at"] = min(
+            float(host.get("created_at") or time.time()) for host in merged_hosts
+        )
+        force_changed = False
+        into_key = force_host_key(into_id)
+        for host in absorbed:
+            host_id = host["host_id"]
+            for mac in host.get("macs") or []:
+                MAC_INDEX[mac] = into_id
+            HOSTS["hosts"].pop(host_id, None)
+            old_key = force_host_key(host_id)
+            if old_key in FORCE:
+                old_expiry = FORCE.pop(old_key)
+                if old_expiry == 0 or old_expiry > time.time():
+                    existing = FORCE.get(into_key)
+                    if existing is None or existing == 0 or (
+                        old_expiry != 0 and old_expiry > existing
+                    ):
+                        FORCE[into_key] = old_expiry
+                force_changed = True
+        prune_conflicts_locked()
+        save_hosts_locked()
+        if force_changed:
+            save_force_locked()
+        print(
+            f"merged hosts {','.join(host['host_id'] for host in absorbed)} "
+            f"into {into_id} alias={alias or '-'}",
+            flush=True,
+        )
+        return host_public_locked(into)
+
+
+def split_host_locked(payload):
+    target = payload.get("target") or payload.get("host_id")
+    macs = strict_macs(payload.get("macs") or [], "macs")
+    if not macs:
+        raise ApiError(400, "specify at least one MAC to split into a new host")
+    with LOCK:
+        host = resolve_target_or_error_locked(target)
+        current = set(host.get("macs") or [])
+        missing = [mac for mac in macs if mac not in current]
+        if missing:
+            raise ApiError(
+                400,
+                f"MACs not assigned to host {host['host_id']}: {', '.join(missing)}",
+            )
+        remaining = sorted(current - set(macs))
+        if not remaining:
+            raise ApiError(
+                400,
+                "cannot split all MACs; the original host would have no MAC addresses",
+            )
+        alias = normalize_alias(payload.get("alias")) if "alias" in payload else None
+        if alias:
+            for other in HOSTS["hosts"].values():
+                other_alias = other.get("alias")
+                if other_alias and other_alias.lower() == alias.lower():
+                    raise ApiError(
+                        409,
+                        f"alias {alias!r} is already used by host {other['host_id']}",
+                    )
+        now = time.time()
+        new_id = uuid.uuid4().hex
+        new_host = {
+            "host_id": new_id,
+            "macs": sorted(macs),
+            "alias": alias,
+            "created_at": now,
+            "updated_at": now,
+        }
+        host["macs"] = remaining
+        host["updated_at"] = now
+        HOSTS["hosts"][new_id] = new_host
+        for mac in macs:
+            MAC_INDEX[mac] = new_id
+        prune_conflicts_locked()
+        save_hosts_locked()
+        print(
+            f"split macs={','.join(sorted(macs))} from host {host['host_id']} "
+            f"into new host {new_id} alias={alias or '-'}",
+            flush=True,
+        )
+        return {
+            "source": host_public_locked(host),
+            "host": host_public_locked(new_host),
+        }
+
+
+def dismiss_conflict_locked(payload):
+    conflict_id = str(payload.get("id") or "").strip()
+    if not conflict_id:
+        raise ApiError(400, "conflict id is required")
+    with LOCK:
+        for index, conflict in enumerate(HOSTS["conflicts"]):
+            if conflict["id"] == conflict_id:
+                HOSTS["conflicts"].pop(index)
+                save_hosts_locked()
+                print(f"dismissed conflict {conflict_id}", flush=True)
+                return {"ok": True, "id": conflict_id}
+    raise ApiError(404, f"unknown conflict {conflict_id!r}")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -279,134 +1026,123 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return self.rfile.read(length)
 
+    def read_json(self):
+        body = self.read_body()
+        if body is None:
+            raise ApiError(400, "invalid body")
+        try:
+            payload = json.loads(body.decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise ApiError(400, "invalid JSON")
+        if not isinstance(payload, dict):
+            raise ApiError(400, "JSON body must be an object")
+        return payload
+
+    def require_local(self):
+        if not self.is_local():
+            raise ApiError(403, "local access only")
+
     def do_GET(self):
-        parsed = urlparse(self.path)
-        if parsed.path == "/health":
-            self.send_json(200, {"ok": True})
-            return
-        if parsed.path == "/decide.ipxe":
-            params = parse_qs(parsed.query)
-            macs = []
-            for key, values in params.items():
-                if key.startswith("mac") and key[3:].isdigit():
-                    macs.extend(normalize_macs(values))
-                elif key == "macs":
-                    macs.extend(normalize_macs(values))
-            macs = sorted(set(macs))
-            hostname, action, _reason = decide(macs)
-            self.send_body(200, ipxe_script(hostname, action))
-            return
-        if parsed.path == "/v1/clients":
-            if not self.is_local():
-                self.send_json(403, {"error": "local access only"})
+        try:
+            parsed = urlparse(self.path)
+            if parsed.path == "/health":
+                self.send_json(200, {"ok": True})
                 return
-            self.send_json(200, clients_payload())
-            return
-        self.send_json(404, {"error": "not found"})
+            if parsed.path == "/decide.ipxe":
+                params = parse_qs(parsed.query)
+                macs = []
+                for key, values in params.items():
+                    if key.startswith("mac") and key[3:].isdigit():
+                        macs.extend(normalize_macs(values))
+                    elif key == "macs":
+                        macs.extend(normalize_macs(values))
+                _host_id, alias, action, _reason = decide(sorted(set(macs)))
+                self.send_body(200, ipxe_script(alias, action))
+                return
+            if parsed.path == "/v1/clients":
+                self.require_local()
+                self.send_json(200, clients_payload())
+                return
+            if parsed.path == "/v1/hosts":
+                self.require_local()
+                self.send_json(200, hosts_payload())
+                return
+            self.send_json(404, {"error": "not found"})
+        except ApiError as exc:
+            self.send_json(exc.status, {"error": exc.message})
+        except Exception as exc:  # pragma: no cover - keep the daemon alive
+            print(f"error handling GET {self.path}: {exc!r}", flush=True)
+            self.send_json(500, {"error": "internal server error"})
 
     def do_POST(self):
-        parsed = urlparse(self.path)
-        if parsed.path == "/v1/register":
-            body = self.read_body()
-            if body is None:
-                self.send_json(400, {"error": "invalid body"})
-                return
-            try:
-                form = parse_qs(body.decode("utf-8"), keep_blank_values=True)
-            except UnicodeDecodeError:
-                self.send_json(400, {"error": "invalid encoding"})
-                return
-
-            def one(name):
-                values = form.get(name) or [""]
-                return values[0]
-
-            hostname = sanitize_hostname(one("hostname") or "mcAnMuXi-unknown")
-            boot_id = one("boot_id").strip()[:128] or f"{hostname}:{time.time()}"
-            macs = sorted(set(normalize_macs(one("macs"))))
-            ips = []
-            for raw_ip in re.split(r"[,\s]+", one("ips")):
-                if not raw_ip:
-                    continue
+        try:
+            parsed = urlparse(self.path)
+            if parsed.path == "/v1/register":
+                body = self.read_body()
+                if body is None:
+                    raise ApiError(400, "invalid body")
                 try:
-                    parsed_ip = ipaddress.ip_address(raw_ip)
-                except ValueError:
-                    continue
-                if not isinstance(parsed_ip, ipaddress.IPv4Address):
-                    continue
-                ip = str(parsed_ip)
-                if ip not in ips:
-                    ips.append(ip)
-            if not macs:
-                self.send_json(400, {"error": "no valid MAC address"})
+                    form = parse_qs(
+                        body.decode("utf-8"), keep_blank_values=True
+                    )
+                except UnicodeDecodeError:
+                    raise ApiError(400, "invalid encoding")
+                result = register_client(form)
+                self.send_json(200, result)
                 return
-            now_ts = time.time()
-            with LOCK:
-                previous = REGISTRATIONS.get(boot_id)
-                REGISTRATIONS[boot_id] = {
-                    "hostname": hostname,
-                    "boot_id": boot_id,
-                    "macs": macs,
-                    "ips": ips,
-                    "first_seen": previous["first_seen"] if previous else now_ts,
-                    "last_seen": now_ts,
-                }
-            print(
-                f"register hostname={hostname} boot_id={boot_id} ips={','.join(ips) or '-'} macs={','.join(macs)}",
-                flush=True,
-            )
-            self.send_json(200, {"ok": True, "hostname": hostname})
-            return
 
-        if parsed.path == "/v1/force":
-            if not self.is_local():
-                self.send_json(403, {"error": "local access only"})
+            if parsed.path in {
+                "/v1/force",
+                "/v1/hosts/alias",
+                "/v1/hosts/macs",
+                "/v1/hosts/merge",
+                "/v1/hosts/split",
+                "/v1/hosts/conflicts/dismiss",
+            }:
+                self.require_local()
+                payload = self.read_json()
+                if parsed.path == "/v1/force":
+                    result = set_force_locked(payload)
+                elif parsed.path == "/v1/hosts/alias":
+                    result = set_alias_locked(payload)
+                elif parsed.path == "/v1/hosts/macs":
+                    result = modify_macs_locked(payload)
+                elif parsed.path == "/v1/hosts/merge":
+                    result = merge_hosts_locked(payload)
+                elif parsed.path == "/v1/hosts/split":
+                    result = split_host_locked(payload)
+                else:
+                    result = dismiss_conflict_locked(payload)
+                self.send_json(200, result)
                 return
-            body = self.read_body()
-            if body is None:
-                self.send_json(400, {"error": "invalid body"})
-                return
-            try:
-                payload = json.loads(body.decode("utf-8") or "{}")
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                self.send_json(400, {"error": "invalid JSON"})
-                return
-            macs = normalize_macs(payload.get("macs") or [])
-            if not macs:
-                self.send_json(400, {"error": "no valid MAC address"})
-                return
-            try:
-                ttl = float(payload.get("ttl", 600))
-            except (TypeError, ValueError):
-                ttl = 600.0
-            expiry = time.time() + ttl if ttl > 0 else 0.0
-            with LOCK:
-                for mac in macs:
-                    FORCE[mac] = expiry
-                save_force_locked()
-            print(
-                f"force-next-boot macs={','.join(macs)} ttl={ttl:g}",
-                flush=True,
-            )
-            self.send_json(200, {"ok": True, "macs": macs, "expiry": expiry})
-            return
 
-        self.send_json(404, {"error": "not found"})
+            self.send_json(404, {"error": "not found"})
+        except ApiError as exc:
+            self.send_json(exc.status, {"error": exc.message})
+        except Exception as exc:  # pragma: no cover - keep the daemon alive
+            print(f"error handling POST {self.path}: {exc!r}", flush=True)
+            self.send_json(500, {"error": "internal server error"})
 
 
 def main():
-    global CONFIG, STATE_DIR, FORCE_FILE
+    global CONFIG, STATE_DIR, HOSTS_FILE, FORCE_FILE
     parser = argparse.ArgumentParser(description="mcAnMuXi netboot boot control server")
     parser.add_argument("--config", default="/etc/mcAnMuXi-netboot/config.json")
-    parser.add_argument("--state-dir", default="/run/mcAnMuXi-netboot")
+    parser.add_argument(
+        "--state-dir", default="/var/lib/mcAnMuXi-netboot/state"
+    )
     args = parser.parse_args()
 
     with open(args.config, encoding="utf-8") as handle:
         CONFIG = json.load(handle)
     STATE_DIR = args.state_dir
+    HOSTS_FILE = os.path.join(STATE_DIR, "hosts.json")
     FORCE_FILE = os.path.join(STATE_DIR, "force.json")
-    os.makedirs(STATE_DIR, exist_ok=True)
-    load_force()
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    with LOCK:
+        load_hosts_locked()
+        seed_hosts_if_needed_locked()
+        load_force_locked()
 
     server = ThreadingHTTPServer(("0.0.0.0", int(CONFIG["controlPort"])), Handler)
     server.daemon_threads = True
