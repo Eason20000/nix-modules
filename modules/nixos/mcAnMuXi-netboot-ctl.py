@@ -146,6 +146,21 @@ def format_timestamp(value):
         return "-"
 
 
+def interface_suffix(iface):
+    if iface.get("wireless"):
+        return "(wifi)"
+    if not iface.get("physical"):
+        return "(virt)"
+    return ""
+
+
+def interface_text(interfaces):
+    return ",".join(
+        f"{iface.get('name') or '?'}={iface.get('mac')}{interface_suffix(iface)}"
+        for iface in interfaces
+    )
+
+
 def print_clients_table(clients):
     if not clients:
         print("No registered netboot clients.")
@@ -156,11 +171,7 @@ def print_clients_table(clients):
         age = f"{int(client.get('age', 0))}s"
         interfaces = client.get("interfaces") or []
         if interfaces:
-            iface_text = ",".join(
-                f"{iface.get('name') or '?'}={iface.get('mac')}"
-                + ("" if iface.get("physical") else "(virt)")
-                for iface in interfaces
-            )
+            iface_text = interface_text(interfaces)
         else:
             iface_text = ",".join(client.get("macs") or []) or "-"
         host_id = client.get("host_id")
@@ -469,11 +480,7 @@ def cmd_hosts(args, cfg):
         for client in clients:
             ips = ",".join(client.get("ips") or []) or "-"
             interfaces = client.get("interfaces") or []
-            iface_text = ",".join(
-                f"{iface.get('name') or '?'}={iface.get('mac')}"
-                + ("" if iface.get("physical") else "(virt)")
-                for iface in interfaces
-            ) or "-"
+            iface_text = interface_text(interfaces) or "-"
             print(
                 f"  boot_id={client.get('boot_id', '-')} "
                 f"ips={ips} age={int(client.get('age', 0))}s "
@@ -531,6 +538,22 @@ def cmd_hosts(args, cfg):
             f"Moved {result['mac']} from {source.get('host_id', '-')} "
             f"to {host['host_id']} alias={host.get('alias') or '-'}."
         )
+        return
+    if args.hosts_command == "prune-local-macs":
+        result = api_post(
+            cfg,
+            "/v1/hosts/prune-local-macs",
+            {"target": args.target, "dry_run": args.dry_run},
+        )
+        removed = result.get("removed") or []
+        prefix = "Would remove" if args.dry_run else "Removed"
+        if not removed:
+            print(f"No locally-administered MACs on {result['host']['host_id']}.")
+        else:
+            print(
+                f"{prefix} {len(removed)} locally-administered MACs from "
+                f"{result['host']['host_id']}: {', '.join(removed)}."
+            )
         return
     if args.hosts_command == "merge":
         payload = {"into": args.into, "from": args.from_hosts}
@@ -629,13 +652,13 @@ BASH_COMPLETION = r'''_amxcli_complete() {
       for ((i=2; i<COMP_CWORD; i++)); do
         if [[ -z "$sub" ]]; then
           case "${COMP_WORDS[i]}" in
-            list|show|alias|clear-alias|add-mac|remove-mac|move-mac|merge|split|dismiss-conflict)
+            list|show|alias|clear-alias|add-mac|remove-mac|move-mac|prune-local-macs|merge|split|dismiss-conflict)
               sub="${COMP_WORDS[i]}"; sub_idx=$i ;;
           esac
         fi
       done
       if [[ -z "$sub" ]]; then
-        COMPREPLY=( $(compgen -W "list show alias clear-alias add-mac remove-mac move-mac merge split dismiss-conflict" -- "$cur") )
+        COMPREPLY=( $(compgen -W "list show alias clear-alias add-mac remove-mac move-mac prune-local-macs merge split dismiss-conflict" -- "$cur") )
         return
       fi
       argnum=0
@@ -648,7 +671,7 @@ BASH_COMPLETION = r'''_amxcli_complete() {
       case "$sub" in
         list)
           COMPREPLY=( $(compgen -W "--json" -- "$cur") ) ;;
-        show|clear-alias|merge)
+        show|clear-alias|merge|prune-local-macs)
           COMPREPLY=( $(compgen -W "$targets" -- "$cur") ) ;;
         alias)
           if (( argnum == 0 )); then COMPREPLY=( $(compgen -W "$targets" -- "$cur") ); fi ;;
@@ -711,12 +734,12 @@ _amxcli() {
   case $words[2] in
     hosts)
       if (( CURRENT == 3 )); then
-        _values 'hosts command' list show alias clear-alias add-mac remove-mac move-mac merge split dismiss-conflict
+        _values 'hosts command' list show alias clear-alias add-mac remove-mac move-mac prune-local-macs merge split dismiss-conflict
         return
       fi
       case $words[3] in
         list) _arguments '--json' ;;
-        show|clear-alias) _amxcli_targets ;;
+        show|clear-alias|prune-local-macs) _amxcli_targets ;;
         alias)
           if (( CURRENT == 4 )); then _amxcli_targets; fi ;;
         add-mac|remove-mac|split)
@@ -765,9 +788,9 @@ complete -c amxcli -n "__fish_seen_subcommand_from clients" -l json
 complete -c amxcli -n "__fish_seen_subcommand_from clients" -l watch
 complete -c amxcli -n "__fish_seen_subcommand_from clients" -l interval -r
 
-complete -c amxcli -n "__fish_seen_subcommand_from hosts; and not __fish_seen_subcommand_from list show alias clear-alias add-mac remove-mac move-mac merge split dismiss-conflict" -a "list show alias clear-alias add-mac remove-mac move-mac merge split dismiss-conflict"
+complete -c amxcli -n "__fish_seen_subcommand_from hosts; and not __fish_seen_subcommand_from list show alias clear-alias add-mac remove-mac move-mac prune-local-macs merge split dismiss-conflict" -a "list show alias clear-alias add-mac remove-mac move-mac prune-local-macs merge split dismiss-conflict"
 complete -c amxcli -n "__fish_seen_subcommand_from hosts; and __fish_seen_subcommand_from list" -l json
-complete -c amxcli -n "__fish_seen_subcommand_from hosts; and __fish_seen_subcommand_from show clear-alias merge" -a "(__amxcli_targets)"
+complete -c amxcli -n "__fish_seen_subcommand_from hosts; and __fish_seen_subcommand_from show clear-alias prune-local-macs merge" -a "(__amxcli_targets)"
 complete -c amxcli -n "__fish_seen_subcommand_from hosts; and __fish_seen_subcommand_from alias add-mac remove-mac move-mac split" -a "(__amxcli_targets) (__amxcli_macs)"
 complete -c amxcli -n "__fish_seen_subcommand_from hosts; and __fish_seen_subcommand_from merge split" -l alias -r
 complete -c amxcli -n "__fish_seen_subcommand_from hosts; and __fish_seen_subcommand_from dismiss-conflict" -a "(__amxcli_conflicts)"
@@ -822,6 +845,13 @@ def add_hosts_subcommands(parser):
     )
     move_parser.add_argument("mac")
     move_parser.add_argument("target")
+
+    prune_parser = sub.add_parser(
+        "prune-local-macs",
+        help="remove locally-administered (random) MACs from a host",
+    )
+    prune_parser.add_argument("target")
+    prune_parser.add_argument("--dry-run", action="store_true")
 
     merge_parser = sub.add_parser("merge", help="merge hosts into one host")
     merge_parser.add_argument("into")

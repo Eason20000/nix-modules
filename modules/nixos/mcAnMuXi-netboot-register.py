@@ -60,6 +60,7 @@ def collect_interfaces():
                 "name": name,
                 "mac": mac,
                 "physical": os.path.exists(os.path.join(path, "device")),
+                "wireless": os.path.exists(os.path.join(path, "wireless")),
             }
         )
     return interfaces
@@ -105,7 +106,11 @@ def boot_id():
 def post_registration():
     interfaces = collect_interfaces()
     physical_macs = sorted(
-        {iface["mac"] for iface in interfaces if iface["physical"]}
+        {
+            iface["mac"]
+            for iface in interfaces
+            if iface["physical"] and not iface["wireless"]
+        }
     )
     form = {
         "hostname": socket.gethostname(),

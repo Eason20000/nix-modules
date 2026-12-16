@@ -661,7 +661,18 @@ def parse_interfaces_field(form):
         if not mac:
             continue
         physical = raw.get("physical") is True
-        interfaces.append({"name": name, "mac": mac, "physical": physical})
+        if isinstance(raw.get("wireless"), bool):
+            wireless = raw.get("wireless")
+        else:
+            wireless = name.startswith(("wl", "wlan", "ath", "ra"))
+        interfaces.append(
+            {
+                "name": name,
+                "mac": mac,
+                "physical": physical,
+                "wireless": wireless,
+            }
+        )
     return interfaces
 
 
@@ -671,9 +682,15 @@ def register_client(form):
         macs = sorted(set(normalize_macs((form.get("macs") or [""])[0])))
         interfaces = []
     else:
-        macs = sorted({iface["mac"] for iface in interfaces if iface["physical"]})
+        macs = sorted(
+            {
+                iface["mac"]
+                for iface in interfaces
+                if iface["physical"] and not iface["wireless"]
+            }
+        )
     if not macs:
-        raise ApiError(400, "no valid physical MAC address")
+        raise ApiError(400, "no valid wired physical MAC address")
 
     reported_hostname = (form.get("hostname") or [""])[0].strip()[:128]
     boot_id = (form.get("boot_id") or [""])[0].strip()[:128]
@@ -859,6 +876,49 @@ def modify_macs_locked(payload):
             flush=True,
         )
         return host_public_locked(host)
+
+
+def locally_administered_mac(mac):
+    return bool(int(mac[:2], 16) & 0x02)
+
+
+def prune_local_macs_locked(payload):
+    target = payload.get("target") or payload.get("host_id")
+    dry_run = bool(payload.get("dry_run"))
+    with LOCK:
+        host = resolve_target_or_error_locked(target)
+        local = [
+            mac
+            for mac in host.get("macs") or []
+            if locally_administered_mac(mac)
+        ]
+        if local and len(local) == len(host.get("macs") or []):
+            raise ApiError(
+                400,
+                "refusing to remove all MACs from a host",
+            )
+        if local and not dry_run:
+            remaining = [
+                mac
+                for mac in host.get("macs") or []
+                if not locally_administered_mac(mac)
+            ]
+            for mac in local:
+                MAC_INDEX.pop(mac, None)
+            host["macs"] = remaining
+            host["updated_at"] = time.time()
+            prune_conflicts_locked()
+            save_hosts_locked()
+            print(
+                f"pruned {len(local)} locally-administered MACs from host "
+                f"{host['host_id']}: {','.join(sorted(local))}",
+                flush=True,
+            )
+        return {
+            "host": host_public_locked(host),
+            "removed": sorted(local),
+            "dry_run": dry_run,
+        }
 
 
 def move_mac_locked(payload):
@@ -1146,6 +1206,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/v1/hosts/alias",
                 "/v1/hosts/macs",
                 "/v1/hosts/move-mac",
+                "/v1/hosts/prune-local-macs",
                 "/v1/hosts/merge",
                 "/v1/hosts/split",
                 "/v1/hosts/conflicts/dismiss",
@@ -1160,6 +1221,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = modify_macs_locked(payload)
                 elif parsed.path == "/v1/hosts/move-mac":
                     result = move_mac_locked(payload)
+                elif parsed.path == "/v1/hosts/prune-local-macs":
+                    result = prune_local_macs_locked(payload)
                 elif parsed.path == "/v1/hosts/merge":
                     result = merge_hosts_locked(payload)
                 elif parsed.path == "/v1/hosts/split":

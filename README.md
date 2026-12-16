@@ -186,7 +186,8 @@ first and falls back to `exit` only if `sanboot` fails.
   force state persist across service and server restarts.
 - `amxcli` is the unified management command: `status [--json]`, `clients
   [--json] [--watch]`, `hosts list|show|alias|clear-alias|add-mac|remove-mac|
-  move-mac|merge|split|dismiss-conflict`, `force <target> [--ttl]`, `wake
+  move-mac|prune-local-macs|merge|split|dismiss-conflict`, `force <target>
+  [--ttl]`, `wake
   <target> [--ssh] ...`, `ssh <target> [-- command...]`, and `completion
   bash|zsh|fish`. Targets resolve full or uniquely prefixed `host_id`, alias,
   or MAC. `move-mac` atomically transfers one MAC between hosts; `hosts show`
@@ -203,9 +204,12 @@ first and falls back to `exit` only if `sanboot` fails.
   (`PermitEmptyPasswords`, `PasswordAuthentication`, `KbdInteractiveAuthentication
   = false`, root SSH denied, and sshd PAM `allowNullPassword` enabled; `sudo` is
   passwordless from the installer profile).
-  It posts its hostname, boot id, interface list (`name`, `mac`, `physical`;
-  physical means `/sys/class/net/<name>/device` exists), physical MACs, and
-  global IPv4 addresses every 15 seconds. `x11vnc` autostarts in XFCE bound to
+  It posts its hostname, boot id, interface list (`name`, `mac`, `physical`,
+  `wireless`; physical means `/sys/class/net/<name>/device` exists), physical
+  wired MACs, and global IPv4 addresses every 15 seconds. Wireless interfaces
+  are shown as `(wifi)` but never used for host identity; NetworkManager scan
+  MAC randomization is disabled as well. `amxcli hosts prune-local-macs` removes
+  stale locally-administered (random) MACs from an existing host record. `x11vnc` autostarts in XFCE bound to
   localhost (`-localhost -nopw`, port 5900) for
   `ssh -L 5900:127.0.0.1:5900 nixos@<IP>`. Wake-on-LAN is enabled by
   `systemd.network.links` for `en*`/`eth*` (matching `OriginalName`, as

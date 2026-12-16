@@ -281,7 +281,10 @@ stdlib (`mcAnMuXi-netboot-control.py`, `mcAnMuXi-netboot-ctl.py`,
 `amxcli` command covers status, clients, host management, force/wake, SSH, and
 shell completion output; the legacy `mcAnMuXi-*` commands are wrappers around
 it. Targets accept full or uniquely prefixed `host_id`, alias, or MAC; MAC
-movement is atomic. The control service owns the persistent host database and
+movement is atomic. Wireless interfaces are display-only for identity (the
+server also recognizes legacy `wl*`/`wlan*`/`ath*`/`ra*` names), NetworkManager
+Wi-Fi scan MAC randomization is disabled, and `amxcli hosts prune-local-macs`
+cleans stale random MACs. The control service owns the persistent host database and
 `force-next-boot` state under `/var/lib/mcAnMuXi-netboot/state` (persisted by
 `my.nixos.impermanence.extraDirectories`) and restricts management endpoints
 to loopback. Host identity is a generated `host_id` with a unique physical MAC
