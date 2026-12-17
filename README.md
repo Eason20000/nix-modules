@@ -191,6 +191,13 @@ first and falls back to `exit` only if `sanboot` fails.
   with netboot and local entries), and `local` (try `sanboot`, then `exit`).
   The menu times out after `menuTimeout` seconds (10) to local boot; unmatched
   clients use `defaultAction` (`menu`).
+- The menu uses a dark terminal-style palette defined with basic ANSI
+  `cpair` pairs (black background, white text, cyan banner/separators, blue
+  selection), a three-line `figlet -f digital "MCAnMuXi"` banner, the host
+  label, `[n]`/`[l]` shortcut labels, and a timeout help line. iPXE collapses
+  whitespace when it joins menu item text, so the banner, host label, and help
+  line are `item --gap` entries with single spaces; keep the palette
+  basic-only because the EFI text console does not decode 24-bit SGR colours.
 - A force-next-boot entry is keyed by host (or an unknown MAC) and consumed by
   the next decision, booting netboot directly. Host, MAC, alias, conflict, and
   force state persist across service and server restarts.

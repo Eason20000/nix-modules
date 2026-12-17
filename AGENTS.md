@@ -308,6 +308,15 @@ Every local-boot path uses `sanboot --no-describe
 and the archive name must stay `mcAnMuXi-netboot` (not `mcc-netboot`): the
 archive is a fixed-output `requireFile`, so renaming changes its store path and
 requires re-adding the renamed file to the store.
+The menu in `ipxe_script` (`control.py`) uses a dark basic-ANSI `cpair` palette,
+a three-line `figlet -f digital "MCAnMuXi"` banner (regenerate with
+`nix run nixpkgs#figlet -- -f digital "MCAnMuXi"`), and `[n]`/`[l]` shortcut
+labels. iPXE splits menu text on whitespace and `concat_args()` rejoins tokens
+with single spaces, so keep the banner, host label, and help hints on
+`item --gap` lines without multi-space padding. Keep the palette to basic ANSI
+colours through `cpair`: the default EFI text console handles basic SGR codes
+and misparses 24-bit RGB sequences, which require `efifb` via `console`.
+Shortcuts are case-sensitive, so the visible labels match the lowercase keys.
 
 The client netboot system relies on the installer profile for empty `nixos`
 passwords/passwordless sudo, overrides `PermitRootLogin` to `no`, and requires

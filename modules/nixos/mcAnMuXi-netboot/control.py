@@ -546,6 +546,13 @@ LOCAL_BOOT_LINES = [
     "sanboot --no-describe --drive 0x80 || exit",
 ]
 
+# Generated with: nix run nixpkgs#figlet -- -f digital "MCAnMuXi"
+MENU_BANNER = [
+    "+-+-+-+-+-+-+-+-+",
+    "|M|C|A|n|M|u|X|i|",
+    "+-+-+-+-+-+-+-+-+",
+]
+
 
 def ipxe_script(hostname, action, boot_mac=None, boot_if=None, pxe_mac=None, pxe_if=None):
     label = hostname or "unassigned"
@@ -576,12 +583,27 @@ def ipxe_script(hostname, action, boot_mac=None, boot_if=None, pxe_mac=None, pxe
             ]
         )
     timeout_ms = int(float(CONFIG.get("menuTimeout", 10)) * 1000)
+    timeout_seconds = max(1, (timeout_ms + 999) // 1000)
+    menu_banner = [f"item --gap {line}" for line in MENU_BANNER]
     return "\n".join(
         [
             "#!ipxe",
-            f"menu MC An Mu Xi netboot - {label}",
-            "item netboot Boot NixOS netboot (SSH + desktop)",
-            "item local Boot local system (UEFI)",
+            # Basic ANSI pairs work on the EFI text console, which does not
+            # decode 24-bit SGR colour sequences.
+            "cpair --foreground 7 --background 0 0",
+            "cpair --foreground 7 --background 0 1",
+            "cpair --foreground 7 --background 4 2",
+            "cpair --foreground 6 --background 0 3",
+            "cpair --foreground 7 --background 1 5",
+            "menu MCAnMuXi netboot",
+            *menu_banner,
+            "item",
+            f"item --gap host: {label}",
+            "item",
+            "item --key n netboot [n] Boot NixOS netboot (SSH + desktop)",
+            "item --key l local [l] Boot local system (UEFI)",
+            "item",
+            f"item --gap ENTER select | ESC local boot | auto local in {timeout_seconds}s",
             f"choose --default local --timeout {timeout_ms} action && goto ${{action}} || goto local",
             ":netboot",
             f"echo mcAnMuXi: booting NixOS netboot ({label})...",
