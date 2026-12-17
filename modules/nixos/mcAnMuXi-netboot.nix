@@ -429,6 +429,33 @@ let
             };
             security.pam.services.sshd.allowNullPassword = true;
 
+            # LightDM derives its Xauthority entry from the hostname when it
+            # starts the X server. Apply the cmdline alias first, as a
+            # deterministic oneshot; the long-running reporter below is
+            # Type=simple and cannot order the hostname change.
+            systemd.services.mcAnMuXi-netboot-hostname = {
+              description = "Set the netboot client hostname before the display manager";
+              wantedBy = [ "multi-user.target" ];
+              wants = [ "systemd-hostnamed.service" ];
+              after = [ "systemd-hostnamed.service" ];
+              before = [
+                "display-manager.service"
+                "mcAnMuXi-netboot-register.service"
+              ];
+              serviceConfig = {
+                Type = "oneshot";
+                RemainAfterExit = true;
+              };
+              script = ''
+                exec ${registerScript} --hostname-only
+              '';
+            };
+
+            systemd.services.display-manager = {
+              wants = [ "mcAnMuXi-netboot-hostname.service" ];
+              after = [ "mcAnMuXi-netboot-hostname.service" ];
+            };
+
             systemd.services.mcAnMuXi-netboot-register = {
               description = "Register this netboot client with the control server";
               wantedBy = [ "multi-user.target" ];

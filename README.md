@@ -179,6 +179,11 @@ first and falls back to `exit` only if `sanboot` fails.
   host without an alias keeps the netboot default hostname `nixos`; no
   synthetic name is generated. `machines` is only a one-time seed for the
   initial database creation and never overrides runtime edits.
+- A dedicated `mcAnMuXi-netboot-hostname` oneshot applies the cmdline alias
+  after `systemd-hostnamed` and before `display-manager`. LightDM derives its
+  Xauthority entry from the hostname when it starts the X server, so setting
+  the alias from the long-running `Type=simple` reporter races with the first
+  auto-login. The reporter still re-applies the hostname on every cycle.
 - `rules` are evaluated in order, first match wins. A matcher supports `macs`
   (any NIC hits), `time` (`start`/`end` HH:MM, `weekdays` ISO 1-7, `tz` default
   `Asia/Shanghai`), and recursive `any` / `all` / `not`. An empty matcher

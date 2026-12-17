@@ -298,7 +298,12 @@ index and optional unique alias; unknown hosts are auto-created, multi-MAC
 registrations attach to a single matched host, and multi-host matches are
 recorded as conflicts instead of silent merges. `alias` is only emitted as
 `mcAnMuXi.hostname=` when set; unaliased hosts stay `nixos`. `machines` is
-only a first-database seed. Every local-boot path uses `sanboot --no-describe
+only a first-database seed. `mcAnMuXi-netboot-hostname` is a oneshot that
+applies the cmdline alias after `systemd-hostnamed` and before
+`display-manager`: LightDM derives its Xauthority entry from the hostname when
+it starts the X server, so waiting for the `Type=simple` reporter races with
+the first auto-login. The reporter still re-applies the hostname each cycle.
+Every local-boot path uses `sanboot --no-describe
 --drive 0x80 || exit` (first local disk, then firmware fallback). Mount paths
 and the archive name must stay `mcAnMuXi-netboot` (not `mcc-netboot`): the
 archive is a fixed-output `requireFile`, so renaming changes its store path and

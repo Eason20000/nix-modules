@@ -130,6 +130,12 @@ def post_registration():
 
 
 def main():
+    # The display manager needs the alias before it creates its Xauthority
+    # entry, so a dedicated oneshot runs this mode before display-manager.
+    if "--hostname-only" in sys.argv:
+        apply_hostname()
+        return
+
     while True:
         apply_hostname()
         try:
