@@ -330,7 +330,8 @@ desktop-file basenames: the volume plugin is `pulseaudio` (not
 title layout `O|HMC`, and the `adw-gtk3-dark` xfwm4 theme; `gtk-4.0/settings.ini`
 covers GTK4 apps, and `programs.dconf.profiles.user.databases` writes
 `org/gnome/desktop/interface` (`color-scheme=prefer-dark`, `gtk-theme`,
-`icon-theme`, cursor, font). GTK3 uses XSettings, while GTK4/libadwaita reads
+`icon-theme`, cursor, UI/document font `Noto Sans 10`, monospace font
+`Noto Sans Mono 10`). GTK3 uses XSettings, while GTK4/libadwaita reads
 the GSettings key; because Nixpkgs stores schemas under
 `share/gsettings-schemas/<name>` rather than the system-path link tree,
 `environment.sessionVariables.XDG_DATA_DIRS` must list the

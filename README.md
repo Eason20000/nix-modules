@@ -241,7 +241,8 @@ first and falls back to `exit` only if `sanboot` fails.
   pins Firefox, HMCL, `xfce4-terminal`, and Thunar with blue bottom indicator
   bars. `programs.dconf` sets `org.gnome.desktop.interface` to
   `color-scheme=prefer-dark`, `gtk-theme=adw-gtk3-dark`,
-  `icon-theme=MoreWaita`, cursor `Adwaita`, and font `Noto Sans 10`;
+  `icon-theme=MoreWaita`, cursor `Adwaita`, and the UI/document font
+  `Noto Sans 10` plus monospace font `Noto Sans Mono 10`;
   `XDG_DATA_DIRS` includes the GSettings schema directories so GTK4/libadwaita
   apps resolve those keys.
 - The archive is `mcAnMuXi-netboot.tar` and is still expanded into

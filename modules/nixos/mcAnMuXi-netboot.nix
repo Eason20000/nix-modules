@@ -528,6 +528,8 @@ let
                   icon-theme = "MoreWaita";
                   cursor-theme = "Adwaita";
                   font-name = "Noto Sans 10";
+                  document-font-name = "Noto Sans 10";
+                  monospace-font-name = "Noto Sans Mono 10";
                 };
               }
             ];
