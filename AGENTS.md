@@ -311,11 +311,32 @@ passwords/passwordless sudo, overrides `PermitRootLogin` to `no`, and requires
 Wake-on-LAN uses `.link` files rather than fixed interface names; BIOS/UEFI
 and NIC WoL support remain per-machine firmware settings. The netboot client
 sets `time.hardwareClockInLocalTime = true` (Windows-compatible local RTC,
-safe for `Asia/Shanghai`), embeds `pulseaudio-plugin` in the default XFCE panel
-for the PipeWire/PulseAudio tray icon, and trims image weight by disabling the
-installer channel/docs, `speechd`, `gvfs`, and `tumbler` and keeping only the
-Java 21 HMCL runtime. Keep squashfs compression at `zstd -6` during debugging;
-raising it is deferred until feature work settles.
+safe for `Asia/Shanghai`), ships a libadwaita-style XFCE default based on
+`adw-gtk3`, `adw-xfwm4` (overlay package in `pkgs/adw-xfwm4.nix`), `MoreWaita`
+icons, and `Noto Sans`, and trims image weight by disabling the installer
+channel/docs, `speechd`, `gvfs`, and `tumbler` and keeping only the Java 21
+HMCL runtime. Keep squashfs compression at `zstd -6` during debugging; raising
+it is deferred until feature work settles.
+
+The XFCE look is driven by system-wide `/etc/xdg` defaults plus dconf; user
+changes still land in the home directory and override them. The bottom 36 px
+panel is a single full-width panel with plugin ids in order:
+`whiskermenu`, `docklike`, a transparent expanding `separator`, `systray`,
+`pulseaudio`, `notification-plugin`, and `clock`. Use the plugin package
+desktop-file basenames: the volume plugin is `pulseaudio` (not
+`pulseaudio-plugin`). `docklike.rc` sets blue bottom indicator bars and pins
+`/run/current-system/sw/share/applications/{firefox,HMCL,xfce4-terminal,thunar}.desktop`.
+`xsettings.xml`/`xfwm4.xml` set `adw-gtk3-dark`, `MoreWaita`, `Noto Sans`,
+title layout `O|HMC`, and the `adw-gtk3-dark` xfwm4 theme; `gtk-4.0/settings.ini`
+covers GTK4 apps, and `programs.dconf.profiles.user.databases` writes
+`org/gnome/desktop/interface` (`color-scheme=prefer-dark`, `gtk-theme`,
+`icon-theme`, cursor, font). GTK3 uses XSettings, while GTK4/libadwaita reads
+the GSettings key; because Nixpkgs stores schemas under
+`share/gsettings-schemas/<name>` rather than the system-path link tree,
+`environment.sessionVariables.XDG_DATA_DIRS` must list the
+`gsettings-desktop-schemas`, `gtk3`, and `gtk4` schema directories. Keep
+`adw-gtk3`/`adw-xfwm4` theme names and plugin names in sync if bumping
+packages.
 
 ## Zhaoxin kernel module installation
 

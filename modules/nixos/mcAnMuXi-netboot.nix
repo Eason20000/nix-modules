@@ -158,26 +158,85 @@ let
     minecraftJdks = [ (pkgs.jdk.override { enableJavaFX = true; }) ];
   };
 
-  xfcePanelDefault = pkgs.writeText "xfce4-panel-default.xml" (
-    let
-      source = builtins.readFile "${pkgs.xfce4-panel}/etc/xdg/xfce4/panel/default.xml";
-      plugin10 = ''<value type="int" value="10"/>'';
-      plugin18 = ''<property name="plugin-18" type="string" value="directorymenu"/>'';
-    in
-    assert lib.hasInfix plugin10 source;
-    assert lib.hasInfix plugin18 source;
-    lib.replaceStrings
-      [ plugin10 plugin18 ]
-      [
-        ''
-          ${plugin10}
-                  <value type="int" value="19"/>''
-        ''
-          ${plugin18}
-              <property name="plugin-19" type="string" value="pulseaudio-plugin"/>''
-      ]
-      source
-  );
+  xfcePanelDefault = pkgs.writeText "xfce4-panel-default.xml" ''
+    <?xml version="1.0" encoding="UTF-8"?>
+
+    <channel name="xfce4-panel" version="1.0">
+      <property name="configver" type="int" value="2"/>
+      <property name="panels" type="array">
+        <value type="int" value="1"/>
+        <property name="dark-mode" type="bool" value="true"/>
+        <property name="panel-1" type="empty">
+          <property name="position" type="string" value="p=10;x=0;y=0"/>
+          <property name="length" type="uint" value="100"/>
+          <property name="length-adjust" type="bool" value="false"/>
+          <property name="position-locked" type="bool" value="true"/>
+          <property name="icon-size" type="uint" value="22"/>
+          <property name="size" type="uint" value="36"/>
+          <property name="plugin-ids" type="array">
+            <value type="int" value="1"/>
+            <value type="int" value="2"/>
+            <value type="int" value="3"/>
+            <value type="int" value="4"/>
+            <value type="int" value="5"/>
+            <value type="int" value="6"/>
+            <value type="int" value="7"/>
+          </property>
+        </property>
+      </property>
+      <property name="plugins" type="empty">
+        <property name="plugin-1" type="string" value="whiskermenu"/>
+        <property name="plugin-2" type="string" value="docklike"/>
+        <property name="plugin-3" type="string" value="separator">
+          <property name="style" type="uint" value="0"/>
+          <property name="expand" type="bool" value="true"/>
+        </property>
+        <property name="plugin-4" type="string" value="systray">
+          <property name="square-icons" type="bool" value="true"/>
+        </property>
+        <property name="plugin-5" type="string" value="pulseaudio"/>
+        <property name="plugin-6" type="string" value="notification-plugin"/>
+        <property name="plugin-7" type="string" value="clock"/>
+      </property>
+    </channel>
+  '';
+
+  xsettingsDefault = pkgs.writeText "xfce4-xsettings-default.xml" ''
+    <?xml version="1.0" encoding="UTF-8"?>
+
+    <channel name="xsettings" version="1.0">
+      <property name="Net" type="empty">
+        <property name="ThemeName" type="string" value="adw-gtk3-dark"/>
+        <property name="IconThemeName" type="string" value="MoreWaita"/>
+      </property>
+      <property name="Gtk" type="empty">
+        <property name="FontName" type="string" value="Noto Sans 10"/>
+        <property name="MonospaceFontName" type="string" value="Noto Sans Mono 10"/>
+        <property name="CursorThemeName" type="string" value="Adwaita"/>
+        <property name="CursorThemeSize" type="int" value="24"/>
+      </property>
+    </channel>
+  '';
+
+  xfwm4Default = pkgs.writeText "xfwm4-default.xml" ''
+    <?xml version="1.0" encoding="UTF-8"?>
+
+    <channel name="xfwm4" version="1.0">
+      <property name="general" type="empty">
+        <property name="theme" type="string" value="adw-gtk3-dark"/>
+        <property name="button_layout" type="string" value="O|HMC"/>
+        <property name="title_font" type="string" value="Noto Sans Bold 10"/>
+      </property>
+    </channel>
+  '';
+
+  docklikeRcDefault = pkgs.writeText "docklike.rc" ''
+    [user]
+    indicatorStyle=0
+    indicatorOrientation=0
+    indicatorColor=rgb(53,132,228)
+    pinned=/run/current-system/sw/share/applications/firefox.desktop;/run/current-system/sw/share/applications/HMCL.desktop;/run/current-system/sw/share/applications/xfce4-terminal.desktop;/run/current-system/sw/share/applications/thunar.desktop;
+  '';
 
   configFile = pkgs.writeText "mcAnMuXi-netboot-config.json" (
     builtins.toJSON {
@@ -435,7 +494,43 @@ let
             services.gvfs.enable = lib.mkForce false;
             services.tumbler.enable = lib.mkForce false;
 
-            environment.etc."xdg/xfce4/panel/default.xml".source = xfcePanelDefault;
+            environment.etc = {
+              "xdg/xfce4/panel/default.xml".source = xfcePanelDefault;
+              "xdg/xfce4/panel/docklike.rc".source = docklikeRcDefault;
+              "xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml".source = xsettingsDefault;
+              "xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml".source = xfwm4Default;
+              "xdg/gtk-4.0/settings.ini".text = ''
+                [Settings]
+                gtk-theme-name=adw-gtk3-dark
+                gtk-application-prefer-dark-theme=1
+                gtk-icon-theme-name=MoreWaita
+                gtk-font-name=Noto Sans 10
+                gtk-cursor-theme-name=Adwaita
+                gtk-cursor-theme-size=24
+              '';
+            };
+
+            # GTK3/GTK4 and libadwaita apps resolve schemas from
+            # $XDG_DATA_DIRS, not from the system-path symlink tree. Point the
+            # session at the schema directories so dconf color-scheme and
+            # gtk-theme defaults reach GTK4/GTK3 apps too.
+            environment.sessionVariables.XDG_DATA_DIRS = [
+              "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}"
+              "${pkgs.gtk3}/share/gsettings-schemas/${pkgs.gtk3.name}"
+              "${pkgs.gtk4}/share/gsettings-schemas/${pkgs.gtk4.name}"
+            ];
+
+            programs.dconf.profiles.user.databases = [
+              {
+                settings."org/gnome/desktop/interface" = {
+                  color-scheme = "prefer-dark";
+                  gtk-theme = "adw-gtk3-dark";
+                  icon-theme = "MoreWaita";
+                  cursor-theme = "Adwaita";
+                  font-name = "Noto Sans 10";
+                };
+              }
+            ];
 
             system.stateVersion = config.system.nixos.release;
 
@@ -483,6 +578,13 @@ let
             environment.systemPackages = with pkgs; [
               hmclSlim
               x11vnc
+              adw-gtk3
+              adw-xfwm4
+              adwaita-icon-theme
+              morewaita-icon-theme
+              xfce4-whiskermenu-plugin
+              xfce4-docklike-plugin
+              gsettings-desktop-schemas
             ];
 
             boot = {

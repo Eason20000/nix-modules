@@ -19,6 +19,7 @@ in
       system-status = final.callPackage ./system-status.nix { };
       libadwaita-kde-kvantum = final.callPackage ./libadwaita-kde-kvantum.nix { };
       strata = final.callPackage ./strata.nix { };
+      adw-xfwm4 = final.callPackage ./adw-xfwm4.nix { };
 
       domino = final.callPackage ./domino.nix {
         inherit (inputs.erosanix.lib.${final.stdenv.hostPlatform.system})

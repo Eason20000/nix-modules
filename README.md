@@ -227,8 +227,23 @@ first and falls back to `exit` only if `sanboot` fails.
   21 runtime (JDK 25 removed), and squashfs still uses fast `zstd -6`
   compression. It keeps the hardware clock in local time
   (`time.hardwareClockInLocalTime = true`, matching Windows' default RTC
-  handling), and its XFCE default panel includes the `pulseaudio-plugin`
-  volume tray icon backed by PipeWire.
+  handling).
+- The inner system's default XFCE look is Plan A: a libadwaita-style dark
+  desktop without a Windows clone. It includes `adw-gtk3` (`adw-gtk3-dark`,
+  GTK3 port of libadwaita), `adw-xfwm4` (xfwm4 titlebar themes packaged in
+  `pkgs/adw-xfwm4.nix`), `MoreWaita` icons plus `adwaita-icon-theme` cursors,
+  and `Noto Sans` fonts. `/etc/xdg` ships first-run defaults for
+  `xfce4/panel/default.xml`, the docklike settings
+  (`xfce4/panel/docklike.rc`), XFCE `xsettings.xml`/`xfwm4.xml`, and
+  `gtk-4.0/settings.ini`. The single bottom panel (36 px) runs
+  `whiskermenu`, `docklike`, a transparent expanding separator, `systray`,
+  `pulseaudio`, `notification-plugin`, and `clock`, left-to-right; docklike
+  pins Firefox, HMCL, `xfce4-terminal`, and Thunar with blue bottom indicator
+  bars. `programs.dconf` sets `org.gnome.desktop.interface` to
+  `color-scheme=prefer-dark`, `gtk-theme=adw-gtk3-dark`,
+  `icon-theme=MoreWaita`, cursor `Adwaita`, and font `Noto Sans 10`;
+  `XDG_DATA_DIRS` includes the GSettings schema directories so GTK4/libadwaita
+  apps resolve those keys.
 - The archive is `mcAnMuXi-netboot.tar` and is still expanded into
   `/home/nixos` by the inner system. The squashfs is fetched/seeded through the
   existing aria2 + opentracker path with `host_ip=<serverAddress>`.
