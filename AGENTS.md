@@ -261,9 +261,9 @@ vendor GL either way. Override it per command to test.
 
 ## Local files
 
-`pkgs/zhaoxin` and `modules/nixos/mcAnMuXi-netboot.nix` use `requireFile`. The
-netboot module expects `mcAnMuXi-netboot.tar`; both only need the local file
-when the affected derivation is built.
+`pkgs/zhaoxin` and `modules/nixos/mcAnMuXi-netboot/default.nix` use
+`requireFile`. The netboot module expects `mcAnMuXi-netboot.tar`; both only
+need the local file when the affected derivation is built.
 
 ## mcAnMuXi netboot
 
@@ -272,7 +272,7 @@ through `--ipxe-efi64`; do not replace it with dnsmasq without reproducing its
 ProxyDHCP/BINL behavior. Build `ipxe-legacy.efi`, not full `ipxe.efi`: the
 all-drivers build pulls in the USB stack and takes over USB host controllers,
 which breaks firmware USB keyboards on some AMI/Dell machines (iPXE issue
-#1643). `modules/nixos/mcAnMuXi-netboot.ipxe` retries DHCP,
+#1643). `modules/nixos/mcAnMuXi-netboot/netboot.ipxe` retries DHCP,
 collects every `netN/mac`, determines `boot_mac`/`boot_if` from the configured
 interface after DHCP, best-effort detects the firmware PXE interface from
 cached DHCP as `pxe_mac`/`pxe_if`, and uses `chain --replace --autofree` so the
@@ -282,8 +282,8 @@ order. The control server logs those values and appends
 `mcAnMuXi.pxe_if` to the kernel cmdline; the `_if` values are iPXE `netN`
 names, so map the MAC to Linux interface names in the OS.
 The decision/registration API and client side are implemented with Python
-stdlib (`mcAnMuXi-netboot-control.py`, `mcAnMuXi-netboot-ctl.py`,
-`mcAnMuXi-netboot-register.py`); there is no curl dependency. The unified
+stdlib (`modules/nixos/mcAnMuXi-netboot/{control,ctl,register}.py`); there is
+no curl dependency. The unified
 `amxcli` command covers status, clients, host management, force/wake, SSH, and
 shell completion output; the legacy `mcAnMuXi-*` commands are wrappers around
 it. Targets accept full or uniquely prefixed `host_id`, alias, or MAC; MAC
@@ -331,8 +331,9 @@ panel is a single full-width panel with plugin ids in order:
 desktop-file basenames: the volume plugin is `pulseaudio` (not
 `pulseaudio-plugin`). `docklike.rc` sets blue bottom indicator bars and pins
 `/run/current-system/sw/share/applications/{firefox,HMCL,xfce4-terminal,thunar}.desktop`.
-`xsettings.xml`/`xfwm4.xml` set `adw-gtk3-dark`, `MoreWaita`, `Noto Sans`,
-title layout `O|HMC`, and the `adw-gtk3-dark` xfwm4 theme; `gtk-4.0/settings.ini`
+`xsettings.xml` sets `adw-gtk3-dark`, `MoreWaita`, and `Noto Sans`;
+`xfwm4.xml` sets title layout `O|HMC` and the `adw-gtk3-dark-small` xfwm4
+theme; `gtk-4.0/settings.ini`
 covers GTK4 apps, and `programs.dconf.profiles.user.databases` writes
 `org/gnome/desktop/interface` (`color-scheme=prefer-dark`, `gtk-theme`,
 `icon-theme`, cursor, UI/document font `Noto Sans 10`, monospace font
@@ -341,7 +342,8 @@ the GSettings key; because Nixpkgs stores schemas under
 `share/gsettings-schemas/<name>` rather than the system-path link tree,
 `environment.sessionVariables.XDG_DATA_DIRS` must list the
 `gsettings-desktop-schemas`, `gtk3`, and `gtk4` schema directories. Keep
-`adw-gtk3`/`adw-xfwm4` theme names and plugin names in sync if bumping
+`adw-gtk3`/`adw-xfwm4` theme names (`adw-gtk3-dark` for GTK,
+`adw-gtk3-dark-small` for xfwm4) and plugin names in sync if bumping
 packages.
 
 ## Zhaoxin kernel module installation

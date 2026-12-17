@@ -113,7 +113,7 @@ let
 
   ipxeScript =
     lib.replaceStrings [ "@SERVER@" "@PORT@" ] [ serverAddress (toString cfg.controlPort) ]
-      (builtins.readFile ./mcAnMuXi-netboot.ipxe);
+      (builtins.readFile ./netboot.ipxe);
 
   ipxeBoot = pkgs.ipxe.override {
     enableDefaultPlatformTargets = false;
@@ -126,12 +126,12 @@ let
 
   controlScript = pkgs.writeScript "mcAnMuXi-netboot-control" ''
     #!${pkgs.python3.interpreter}
-    ${builtins.readFile ./mcAnMuXi-netboot-control.py}
+    ${builtins.readFile ./control.py}
   '';
 
   ctlScript = pkgs.writeScript "mcAnMuXi-netboot-ctl" ''
     #!${pkgs.python3.interpreter}
-    ${builtins.readFile ./mcAnMuXi-netboot-ctl.py}
+    ${builtins.readFile ./ctl.py}
   '';
 
   ctlBins = [
@@ -223,7 +223,7 @@ let
 
     <channel name="xfwm4" version="1.0">
       <property name="general" type="empty">
-        <property name="theme" type="string" value="adw-gtk3-dark"/>
+        <property name="theme" type="string" value="adw-gtk3-dark-small"/>
         <property name="button_layout" type="string" value="O|HMC"/>
         <property name="title_font" type="string" value="Noto Sans Bold 10"/>
       </property>
@@ -264,7 +264,7 @@ let
           "http://${serverAddress}:${toString cfg.controlPort}"
           "${pkgs.iproute2}/bin/ip"
         ]
-        (builtins.readFile ./mcAnMuXi-netboot-register.py)
+        (builtins.readFile ./register.py)
   );
 
   x11vncScript = pkgs.writeShellScript "mcAnMuXi-x11vnc-start" ''
@@ -295,8 +295,8 @@ let
         {
           imports = [
             (modulesPath + "/installer/netboot/netboot-base.nix")
-            ../../pkgs
-            ./hardware
+            ../../../pkgs
+            ../hardware
           ];
           config = {
             netboot.squashfsCompression = "zstd -Xcompression-level 6";

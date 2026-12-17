@@ -9,7 +9,7 @@
     ./impermanence.nix
     ./kmscon.nix
     ./lan-gateway.nix
-    ./mcAnMuXi-netboot.nix
+    ./mcAnMuXi-netboot
     ./net.nix
     ./rdu.nix
     ./secure-boot.nix

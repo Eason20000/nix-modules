@@ -235,7 +235,8 @@ first and falls back to `exit` only if `sanboot` fails.
   handling).
 - The inner system's default XFCE look is Plan A: a libadwaita-style dark
   desktop without a Windows clone. It includes `adw-gtk3` (`adw-gtk3-dark`,
-  GTK3 port of libadwaita), `adw-xfwm4` (xfwm4 titlebar themes packaged in
+  GTK3 port of libadwaita), `adw-xfwm4` (its compact
+  `adw-gtk3-dark-small` xfwm4 titlebar theme, packaged in
   `pkgs/adw-xfwm4.nix`), `MoreWaita` icons plus `adwaita-icon-theme` cursors,
   and `Noto Sans` fonts. `/etc/xdg` ships first-run defaults for
   `xfce4/panel/default.xml`, the docklike settings
@@ -249,7 +250,8 @@ first and falls back to `exit` only if `sanboot` fails.
   `icon-theme=MoreWaita`, cursor `Adwaita`, and the UI/document font
   `Noto Sans 10` plus monospace font `Noto Sans Mono 10`;
   `XDG_DATA_DIRS` includes the GSettings schema directories so GTK4/libadwaita
-  apps resolve those keys.
+  apps resolve those keys. GTK stays on `adw-gtk3-dark`; xfwm4 uses
+  `adw-gtk3-dark-small` for a smaller titlebar.
 - The archive is `mcAnMuXi-netboot.tar` and is still expanded into
   `/home/nixos` by the inner system. The squashfs is fetched/seeded through the
   existing aria2 + opentracker path with `host_ip=<serverAddress>`.
@@ -423,7 +425,8 @@ Some packages use `requireFile` and therefore need local files at build time:
   concatenates into `modules.cer`. Do not copy the `.ko` files into `$out` by
   hand: the consuming system then fails to build with
   `cat: updates/zx.ko.cer: No such file or directory`.
-- `modules/nixos/mcAnMuXi-netboot.nix`: the `mcAnMuXi-netboot.tar` archive.
+- `modules/nixos/mcAnMuXi-netboot/`: the `mcAnMuXi-netboot.tar` archive and its
+  Nix module, Python scripts, and iPXE asset.
 
 ## Verification
 
