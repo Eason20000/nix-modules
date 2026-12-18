@@ -55,21 +55,20 @@ else
 fi
 state_file="$state_dir/state-$state_key"
 
-# libstatgrab reports the same keys on Linux and Darwin, so there is no
-# per-platform code below.
+# libstatgrab reports the same keys on Linux and Darwin, so memory below is
+# the only place that needs a platform-specific source.
 raw_output=$(statgrab -n cpu. mem. net. 2>/dev/null || true)
 read -r -a raw <<<"$(
   printf '%s\n' "$raw_output" | awk -F' = ' '
     $1 == "cpu.total" { cpu_total = $2 }
     $1 == "cpu.idle"  { cpu_idle  = $2 }
     $1 == "mem.total" { mem_total = $2 }
-    $1 == "mem.free"  { mem_free  = $2 }
-    $1 == "mem.cache" { mem_cache = $2 }
+    $1 == "mem.used"  { mem_used  = $2 }
     $1 ~ /^net\..*\.rx$/ && $1 !~ /^net\.(lo|lo0)\./ { rx += $2 }
     $1 ~ /^net\..*\.tx$/ && $1 !~ /^net\.(lo|lo0)\./ { tx += $2 }
     END {
-      printf "%d %d %d %d %d %d %d\n", cpu_total, cpu_idle, mem_total,
-             mem_free, mem_cache, rx, tx
+      printf "%d %d %d %d %d %d\n", cpu_total, cpu_idle, mem_total,
+             mem_used, rx, tx
     }
   '
 )"
@@ -77,14 +76,31 @@ read -r -a raw <<<"$(
 cpu_total=${raw[0]:-0}
 cpu_idle=${raw[1]:-0}
 mem_total=${raw[2]:-0}
-mem_free=${raw[3]:-0}
-mem_cache=${raw[4]:-0}
-net_rx=${raw[5]:-0}
-net_tx=${raw[6]:-0}
+mem_used=${raw[3]:-0}
+net_rx=${raw[4]:-0}
+net_tx=${raw[5]:-0}
+
+# libstatgrab's Linux `used` is MemTotal - (MemFree + Cached), which counts
+# mlocked and unevictable cache as free. GNOME System Monitor and procps
+# `free` report MemTotal - MemAvailable instead, so prefer the kernel's own
+# estimate when /proc/meminfo provides it; Darwin keeps statgrab's value.
+if [[ -r /proc/meminfo ]]; then
+  proc_total=""
+  proc_available=""
+  while read -r key value _; do
+    case "$key" in
+      MemTotal:) proc_total=$((value * 1024)) ;;
+      MemAvailable:) proc_available=$((value * 1024)) ;;
+    esac
+  done </proc/meminfo
+  if [[ $proc_total =~ ^[0-9]+$ && $proc_available =~ ^[0-9]+$ ]]; then
+    mem_total=$proc_total
+    mem_used=$((proc_total - proc_available))
+  fi
+fi
 
 ram_pct=0
 if ((mem_total > 0)); then
-  mem_used=$((mem_total - mem_free - mem_cache))
   if ((mem_used < 0)); then
     mem_used=0
   fi

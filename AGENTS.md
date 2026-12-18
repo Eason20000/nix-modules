@@ -87,10 +87,14 @@ already provide them.
 
 `pkgs/system-status` feeds tmux' `status-right` (set in `modules/home/tmux.nix`,
 so NixOS and Darwin share it). It is one-shot by design: tmux forks it on every
-refresh. All numbers come from `libstatgrab`'s `statgrab -n`, which reports the
-same keys on Linux and Darwin — do not add `uname` branches or call system
-tools such as `top`/`vm_stat`/`netstat`. CPU and network are deltas between
-runs, so the last counters live in `${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/system-status-$(id -u)/state-<key>`,
+refresh. CPU and network come from `libstatgrab`'s `statgrab -n`, which reports
+the same keys on Linux and Darwin — do not add `uname` branches or call system
+tools such as `top`/`vm_stat`/`netstat`. Memory is the one exception: Linux
+reads `MemTotal - MemAvailable` from `/proc/meminfo`, matching GNOME System
+Monitor and procps `free`; libstatgrab's `mem.used` is
+`MemTotal - (MemFree + Cached)` and counts mlocked/unevictable cache as free.
+Darwin keeps statgrab's `mem.used`. CPU and network are deltas between runs, so
+the last counters live in `${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/system-status-$(id -u)/state-<key>`,
 keyed by the tmux server (`$TMUX` without the session field) and cached for one
 second so multiple clients or sessions do not sample concurrently. The Nerd
 Font icons must stay as raw byte escapes (`CPU_ICON=$'\xEF\x92\xBC'`);
