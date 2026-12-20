@@ -26,6 +26,15 @@ in
       default = 4;
       description = "Maximum number of models loaded simultaneously in router mode";
     };
+    host = lib.mkOption {
+      type = lib.types.str;
+      default = "127.0.0.1";
+      description = ''
+        Address the router listens on. Keep the loopback default unless the
+        service should be reachable over the tailnet; bind 0.0.0.0 for that
+        (the tailnet module trusts tailscale0, while the LAN stays blocked).
+      '';
+    };
     memoryHigh = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -47,6 +56,7 @@ in
       services.llama-cpp = {
         enable = true;
         settings = {
+          host = cfg.host;
           models-max = cfg.modelsMax;
           # Router mode listens on this fixed port. Upstream issue #26116
           # ("allow llama serve -hf to start a router") was closed as

@@ -393,14 +393,18 @@ Use `zhaoxin-gl-env <command>` outside a graphical session (for example
 
 `my.nixos.strata.enable` runs the Strata inference engine
 (`pkgs.strata`, pinned release tarballs) with a Qwen4-35B-A3B Unsloth
-`UD-IQ4_XS` GGUF behind `serve/server.py` on `127.0.0.1:9931` (OpenAI and
+`UD-IQ4_XS` GGUF behind `serve/server.py` on `<host>:9931` (OpenAI and
 Anthropic compatible).
 
-- Options: `model` (only `qwen4-iq4xs`), `port` (9931), `context` (524288),
-  `kv` (`q4_0`), `vramReserveMib` (2048, left free for the compositor),
-  `memoryMax` (`48G`), `dataDir` (`/var/lib/strata`, added to impermanence
-  `extraDirectories`). The endpoint reports the model id `Qwen4-35B-A3B-IQ4XS`
-  and answers llama.cpp router-shaped `/models` and `/props`.
+- Options: `model` (only `qwen4-iq4xs`), `port` (9931), `host` (`127.0.0.1`),
+  `context` (524288), `kv` (`q4_0`), `vramReserveMib` (2048, left free for the
+  compositor), `memoryMax` (`48G`), `dataDir` (`/var/lib/strata`, added to
+  impermanence `extraDirectories`). The endpoint reports the model id
+  `Qwen4-35B-A3B-IQ4XS` and answers llama.cpp router-shaped `/models` and
+  `/props`.
+- Set `host = "0.0.0.0"` to serve tailnet clients (the tailnet module trusts
+  `tailscale0`; the LAN interface stays firewalled). `my.nixos.llama-cpp` has
+  the same `host` option on its fixed router port 9931.
 - `strata-model-prepare.service` (oneshot, idempotent) verifies/downloads the
   three Hugging Face files into `dataDir/<model>`, then builds the engine's
   trunk40 view with `qwen4_split_gguf.py`, the pack with `iq_pack.py

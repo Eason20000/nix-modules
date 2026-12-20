@@ -165,6 +165,15 @@ in
       type = lib.types.port;
       default = 9931;
     };
+    host = lib.mkOption {
+      type = lib.types.str;
+      default = "127.0.0.1";
+      description = ''
+        Address the server listens on. Keep the loopback default unless the
+        service should be reachable over the tailnet; bind 0.0.0.0 for that
+        (the tailnet module trusts tailscale0, while the LAN stays blocked).
+      '';
+    };
     context = lib.mkOption {
       type = lib.types.int;
       default = 524288;
@@ -224,7 +233,7 @@ in
       after = [ "strata-model-prepare.service" ];
       requires = [ "strata-model-prepare.service" ];
       serviceConfig = {
-        ExecStart = "${pkgs.strata}/bin/strata-python ${pkgs.strata}/control/serve/server.py --engine strata --config ${configFile} --port ${toString cfg.port} --host 127.0.0.1";
+        ExecStart = "${pkgs.strata}/bin/strata-python ${pkgs.strata}/control/serve/server.py --engine strata --config ${configFile} --port ${toString cfg.port} --host ${cfg.host}";
         Restart = "on-failure";
         RestartSec = 5;
         LimitMEMLOCK = "infinity";
