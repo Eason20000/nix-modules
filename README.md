@@ -405,6 +405,12 @@ Anthropic compatible).
 - Set `host = "0.0.0.0"` to serve tailnet clients (the tailnet module trusts
   `tailscale0`; the LAN interface stays firewalled). `my.nixos.llama-cpp` has
   the same `host` option on its fixed router port 9931.
+- `apiKeyFile` on both modules enables authenticated access without putting
+  the key in the store: the file is passed as a systemd credential
+  (`LoadCredential`) and read at start. Strata exports it as `STRATA_API_KEY`
+  and llama.cpp uses it via `--api-key-file`; Strata also disables its DNS
+  rebinding Host check once a key is set. The consumer supplies the runtime
+  path (for example a sops-nix secret).
 - `strata-model-prepare.service` (oneshot, idempotent) verifies/downloads the
   three Hugging Face files into `dataDir/<model>`, then builds the engine's
   trunk40 view with `qwen4_split_gguf.py`, the pack with `iq_pack.py

@@ -122,6 +122,12 @@ Unsloth `UD-IQ4_XS` GGUF (`my.nixos.strata.*`). Keep these invariants:
   Consumers opt in to tailnet access with `"0.0.0.0"`; do not hardcode a
   tailnet IP (it is assigned at registration). The tailnet module already
   trusts `tailscale0`, so the LAN stays blocked without an allow rule.
+- `apiKeyFile` on both modules is a runtime path loaded through a systemd
+  credential, never a store path. llama.cpp's service is `DynamicUser`, so the
+  key reaches `--api-key-file` via `/run/credentials/llama-cpp.service/...`;
+  Strata's start wrapper exports `STRATA_API_KEY` from the credential because
+  it only accepts the key through its environment or CLI. Do not put keys in
+  the run config JSON or as literal service arguments.
 
 ## Paths
 

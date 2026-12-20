@@ -165,6 +165,14 @@ let
     }
   );
 
+  serverExec = "${pkgs.strata}/bin/strata-python ${pkgs.strata}/control/serve/server.py --engine strata --config ${configFile} --port ${toString cfg.port} --host ${cfg.host}";
+
+  startScript = pkgs.writeShellScript "strata-start" ''
+    set -eu
+    export STRATA_API_KEY="$(cat "$CREDENTIALS_DIRECTORY/api-key")"
+    exec ${serverExec}
+  '';
+
 in
 {
   options.my.nixos.strata = {
@@ -184,6 +192,16 @@ in
         Address the server listens on. Keep the loopback default unless the
         service should be reachable over the tailnet; bind 0.0.0.0 for that
         (the tailnet module trusts tailscale0, while the LAN stays blocked).
+      '';
+    };
+    apiKeyFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = ''
+        File containing the API key for /v1/*. Loaded as a systemd credential
+        and exported as STRATA_API_KEY at start, so the key stays out of the
+        run config and the Nix store. Setting a key also turns off Strata's
+        DNS rebinding Host check.
       '';
     };
     context = lib.mkOption {
@@ -245,11 +263,14 @@ in
       after = [ "strata-model-prepare.service" ];
       requires = [ "strata-model-prepare.service" ];
       serviceConfig = {
-        ExecStart = "${pkgs.strata}/bin/strata-python ${pkgs.strata}/control/serve/server.py --engine strata --config ${configFile} --port ${toString cfg.port} --host ${cfg.host}";
+        ExecStart = if cfg.apiKeyFile != null then startScript else serverExec;
         Restart = "on-failure";
         RestartSec = 5;
         LimitMEMLOCK = "infinity";
         MemorySwapMax = 0;
+      }
+      // lib.optionalAttrs (cfg.apiKeyFile != null) {
+        LoadCredential = [ "api-key:${cfg.apiKeyFile}" ];
       }
       // lib.optionalAttrs (cfg.memoryMax != null) {
         MemoryMax = cfg.memoryMax;

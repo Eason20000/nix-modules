@@ -35,6 +35,16 @@ in
         (the tailnet module trusts tailscale0, while the LAN stays blocked).
       '';
     };
+    apiKeyFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = ''
+        File containing the API keys accepted by the router, one per line.
+        Loaded as a systemd credential so the DynamicUser service can read it
+        through llama-server's --api-key-file without copying the keys into
+        the Nix store.
+      '';
+    };
     memoryHigh = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -64,6 +74,12 @@ in
           port = 9931;
         };
       };
+    })
+    (lib.mkIf (cfg.enable && cfg.apiKeyFile != null) {
+      systemd.services.llama-cpp.serviceConfig.LoadCredential = [
+        "api-keys:${cfg.apiKeyFile}"
+      ];
+      services.llama-cpp.settings.api-key-file = "/run/credentials/llama-cpp.service/api-keys";
     })
     (lib.mkIf (cfg.enable && cfg.memoryHigh != null) {
       systemd.services.llama-cpp.serviceConfig.MemoryHigh = cfg.memoryHigh;
