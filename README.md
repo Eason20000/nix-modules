@@ -412,6 +412,9 @@ Anthropic compatible).
   (`pkgs/strata-qwen4-profile.py`). Seeding the directory skips the download.
 - `strata.service` runs `serve/server.py` with `LimitMEMLOCK=infinity`,
   `MemorySwapMax=0` and `MemoryMax`.
+- Vision is on: the run config carries `--vision` and a `vision` block that
+  runs `strata-vision` on the CPU with the Unsloth `mmproj-BF16.gguf` (the
+  reader Strata pins for this GGUF build; `gpu = false` saves ~1.2 GiB VRAM).
 - The model is the i-quant GGUF, not Strata's own `.strata` packs: those need
   AVX-512 VNNI/VBMI on the CPU expert path, while i-quant kernels run on AVX2.
   `strata launch` does not know this model size, hence the hand-written run

@@ -133,6 +133,7 @@ let
         (toString (cfg.context / 262144))
       ]
       ++ [
+        "--vision"
         "--kv"
         cfg.kv
         "--spec"
@@ -142,6 +143,17 @@ let
       ];
       cwd = cfg.dataDir;
       tokenizer = "${modelDir}/prepared/pack/tokenizer";
+      # Pictures run through strata-vision with the Unsloth mmproj-BF16.gguf
+      # (the file Strata pins for the Qwen4 GGUF build). The CPU reader is
+      # used because the 16 GiB card cannot spare VRAM for the GPU reader.
+      vision = {
+        exe = "${pkgs.strata}/engine/qwen4/strata-vision";
+        mmproj = "${modelDir}/${model.mmproj.file}";
+        model = "${modelDir}/${model.shard1.file}";
+        gpu = false;
+        max_tokens = 300;
+        threads = 16;
+      };
       model_name = model.apiName;
       display_name = model.apiName;
       arch = "qwen4exp";
