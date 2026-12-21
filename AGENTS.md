@@ -256,11 +256,19 @@ No CI, tests, devShell, or flake checks. Verify by building a consuming host;
 ## Zhaoxin GL stack
 
 `pkgs/zhaoxin/gl/` provides `zhaoxin-gl-vendor` (unpacked EGL/GLX/glapi
-libraries and the DRI driver), `zhaoxin-mesa21-gbm` (Mesa 21 `libgbm`) and
+libraries and the DRI driver), `zhaoxin-mesa21-gbm` (Mesa 21 `libgbm`),
+`zhaoxin-va-wayland-shim` (mpv's `vaGetDisplayWl` to DRM redirect) and
 `zhaoxin-gl-runtime` (the shims and `zhaoxin-gl-env`).
 `modules/nixos/hardware/zhaoxin.nix` owns the only switch,
 `my.nixos.hardware.zhaoxin.enable`, and installs the kernel modules, VA-API and
-the GL stack together. It writes `/etc/environment.d/10-zhaoxin-gl.conf` for
+the GL stack together. It also adds a `lib.mkAfter` overlay while enabled,
+replacing `pkgs.waypipe` with `waypipe-c --video=h264,hw` and `pkgs.mpv` with a
+wrapper that preloads `zhaoxin-va-wayland-shim` and defaults to VA-API on
+Wayland. Home Manager's `useGlobalPkgs = true` inherits the specialisation's
+package set, so its desktop `waypipe` package becomes the same wrapper;
+`waypipe-c` remains the raw binary. Keep the overlay after the package overlay:
+`waypipe-c` is pinned to `prev.waypipe`, and the wrapper calls `prev.mpv` to
+avoid recursion. It writes `/etc/environment.d/10-zhaoxin-gl.conf` for
 user sessions and the same environment onto the `kmsconvt@` unit, because
 system services never read `environment.d`. That unit block only exists when
 `services.kmscon` is enabled with `hwaccel` on: kmscon's `drm3d` backend is the
@@ -281,8 +289,11 @@ with meson `-Dbuild_c=true -Dbuild_rs=false`, video, VA-API, dmabuf, lz4 and
 zstd enabled, and man pages/tests disabled. Keep `ffmpeg_8`: FFmpeg 9 dropped
 `AVVulkanDeviceContext` fields that waypipe 0.11 still compiles against. The C
 implementation is what supports VA-API (`waypipe-c --version` lists `vaapi`);
-nixpkgs' Rust `waypipe` is Vulkan Video only. Leave nixpkgs' `waypipe` output
-untouched and let consumers choose the binary or wrap it.
+nixpkgs' Rust `waypipe` is Vulkan Video only. The package overlay pins
+`waypipe = prev.waypipe` so a later override of `pkgs.waypipe` with a wrapper
+does not become `waypipe-c`'s source/version input; without that pin,
+`waypipe-c` fails with `attribute 'version' missing`. Consumers can wrap it as
+`pkgs.waypipe` while keeping raw `waypipe-c` available.
 
 In C waypipe, `--video=h264,hw` sets `prefer_hwvideo`, enabling VA-API decode
 plus VPP output conversion on the local client and VA-API encode on the remote

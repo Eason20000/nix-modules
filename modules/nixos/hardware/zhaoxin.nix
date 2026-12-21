@@ -50,6 +50,28 @@ in
 
     environment.systemPackages = [ gl ];
 
+    # Override the standard commands inside the Zhaoxin configuration only.
+    # Specialisations evaluate their own package set, and Home Manager's
+    # useGlobalPkgs = true inherits it, so the desktop module's Rust waypipe
+    # is replaced too. Keep this overlay after the nix-modules package overlay
+    # so waypipe-c's pinned source package is still the original Rust waypipe
+    # and prev.mpv is the unwrapped nixpkgs package.
+    nixpkgs.overlays = lib.mkAfter [
+      (final: prev: {
+        waypipe = prev.writeShellScriptBin "waypipe" ''
+          export LIBVA_DRIVER_NAME=''${LIBVA_DRIVER_NAME:-zx}
+          exec ${final.waypipe-c}/bin/waypipe-c --video=h264,hw "$@"
+        '';
+
+        mpv = prev.writeShellScriptBin "mpv" ''
+          export LIBVA_DRIVER_NAME=zx
+          export LD_PRELOAD=${final.zhaoxin-va-wayland-shim}/lib/va-wayland-shim.so''${LD_PRELOAD:+:$LD_PRELOAD}
+          export ZX_VA_DEVICE=''${ZX_VA_DEVICE:-/dev/dri/renderD128}
+          exec ${prev.mpv}/bin/mpv --hwdec=vaapi --vo=gpu --gpu-context=wayland "$@"
+        '';
+      })
+    ];
+
     environment.variables = {
       # VA-API: libva scans /run/opengl-driver/lib/dri/*_drv_video.so
       LIBVA_DRIVER_NAME = "zx";

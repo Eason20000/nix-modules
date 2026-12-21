@@ -30,7 +30,11 @@ in
       };
 
       wine-d2d1-dcomp = final.callPackage ./wine-d2d1-dcomp.nix { };
-      waypipe-c = final.callPackage ./waypipe-c.nix { };
+      # Pin the source/version package: consumers may override final.waypipe
+      # with a VA-API wrapper, which has no version/src attributes.
+      waypipe-c = final.callPackage ./waypipe-c.nix {
+        waypipe = prev.waypipe;
+      };
 
       llama-cpp-turboquant = final.callPackage ./llama-cpp-turboquant.nix {
         inherit (prev) llama-cpp;
@@ -57,6 +61,7 @@ in
         vendorGl = final.zhaoxin-gl-vendor;
         mesa21-gbm = final.zhaoxin-mesa21-gbm;
       };
+      zhaoxin-va-wayland-shim = final.callPackage ./zhaoxin/gl/va-wayland-shim.nix { };
 
       linuxPackages = prev.linuxPackages.extend (
         lpFinal: lpPrev: {

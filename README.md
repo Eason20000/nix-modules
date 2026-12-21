@@ -380,11 +380,19 @@ sub-switches:
 - `GSK_RENDERER=cairo`: GSK's GL renderer misrenders on the vendor driver, so
   GTK4 renders on the CPU while the shell and other GLES2 apps keep the vendor
   GL. Override it per command (`GSK_RENDERER=gl <command>`) to test.
+- an overlay (active only while the module is enabled) replacing `pkgs.mpv`
+  and `pkgs.waypipe` with Zhaoxin wrappers. Home Manager's `useGlobalPkgs`
+  inherits the same package set, so a desktop `home.packages` entry for
+  `waypipe` is wrapped too. The overlay is ordered with `lib.mkAfter` so
+  `waypipe-c` keeps its pinned source package and `mpv` wraps the original.
+  `waypipe-c` itself remains installed by the consumer as the raw C binary.
 
 The runtime (`pkgs.zhaoxin-gl-runtime`) carries the vendor EGL JSON, a Mesa 21
 `libgbm`, and four preloaded shims: glapi forwarding, the
 `gbm_bo_create_with_modifiers2` dlsym filter, the EGL buffer-age guard, and the
-child-env cleaner.
+child-env cleaner. `pkgs.zhaoxin-va-wayland-shim` is a separate `LD_PRELOAD`
+shim for the `mpv` wrapper that redirects `vaGetDisplayWl` to the vendor DRM
+display.
 
 Use `zhaoxin-gl-env <command>` outside a graphical session (for example
 `zhaoxin-gl-env mutter --headless --virtual-monitor 800x600`).
@@ -435,8 +443,9 @@ Anthropic compatible).
 `pkgs.waypipe-c` builds the C implementation of waypipe from the same 0.11.3
 source tree as nixpkgs' Rust `waypipe`. The Rust port's video path uses Vulkan
 Video only, so it cannot use VA-API; the C build enables libva VA-API and
-dmabuf (`waypipe-c --version` reports `vaapi`). No module installs it; add it to
-the consuming configuration's packages.
+dmabuf (`waypipe-c --version` reports `vaapi`). The Zhaoxin module wraps it as
+`pkgs.waypipe` with `--video=h264,hw`; elsewhere add the raw `waypipe-c` to the
+consuming configuration's packages.
 
 Run `waypipe-c --video=h264,hw ssh ...` (equivalent to `--video h264,hw`):
 `hw` selects VA-API decode on the local client and requests H.264 video from
@@ -445,7 +454,10 @@ multiple of 16; otherwise waypipe falls back to software decode. FFmpeg derives
 the VA display from the DRM render node, so no `vaGetDisplayWl` shim is needed.
 The remote side must support video encoding (Rust waypipe 0.11 with Vulkan
 Video, or `waypipe-c` with VA-API or libx264 software encode); otherwise it
-sends uncompressed dmabufs and the local video decoder is not used.
+sends uncompressed dmabufs and the local video decoder is not used. The package
+overlay pins `waypipe-c`'s `waypipe` input to `prev.waypipe`, so a consumer
+overlay replacing `pkgs.waypipe` with a wrapper does not break `waypipe-c`'s
+version/source lookup.
 
 ## Packages requiring local files
 
