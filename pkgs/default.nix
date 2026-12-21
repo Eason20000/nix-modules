@@ -30,6 +30,7 @@ in
       };
 
       wine-d2d1-dcomp = final.callPackage ./wine-d2d1-dcomp.nix { };
+      waypipe-c = final.callPackage ./waypipe-c.nix { };
 
       llama-cpp-turboquant = final.callPackage ./llama-cpp-turboquant.nix {
         inherit (prev) llama-cpp;

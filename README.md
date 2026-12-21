@@ -430,6 +430,23 @@ Anthropic compatible).
   the prebuilt binaries with `patchelf` (loader + `$ORIGIN` rpath, plus
   `libstdc++`/`libgcc_s` links and a `bin/strata-python` wrapper for zlib).
 
+## waypipe-c (VA-API video)
+
+`pkgs.waypipe-c` builds the C implementation of waypipe from the same 0.11.3
+source tree as nixpkgs' Rust `waypipe`. The Rust port's video path uses Vulkan
+Video only, so it cannot use VA-API; the C build enables libva VA-API and
+dmabuf (`waypipe-c --version` reports `vaapi`). No module installs it; add it to
+the consuming configuration's packages.
+
+Run `waypipe-c --video=h264,hw ssh ...` (equivalent to `--video h264,hw`):
+`hw` selects VA-API decode on the local client and requests H.264 video from
+the remote server. Local hardware decode requires the dmabuf width to be a
+multiple of 16; otherwise waypipe falls back to software decode. FFmpeg derives
+the VA display from the DRM render node, so no `vaGetDisplayWl` shim is needed.
+The remote side must support video encoding (Rust waypipe 0.11 with Vulkan
+Video, or `waypipe-c` with VA-API or libx264 software encode); otherwise it
+sends uncompressed dmabufs and the local video decoder is not used.
+
 ## Packages requiring local files
 
 Some packages use `requireFile` and therefore need local files at build time:

@@ -273,6 +273,25 @@ vendor driver, while the Cairo renderer is correct. Do not remove it without
 checking Text Editor and Nautilus; the shell and other GLES2 apps keep the
 vendor GL either way. Override it per command to test.
 
+## waypipe-c
+
+`pkgs/waypipe-c.nix` builds the C implementation of waypipe from the same
+source and version as nixpkgs' `waypipe` (`waypipe.version`/`waypipe.src`),
+with meson `-Dbuild_c=true -Dbuild_rs=false`, video, VA-API, dmabuf, lz4 and
+zstd enabled, and man pages/tests disabled. Keep `ffmpeg_8`: FFmpeg 9 dropped
+`AVVulkanDeviceContext` fields that waypipe 0.11 still compiles against. The C
+implementation is what supports VA-API (`waypipe-c --version` lists `vaapi`);
+nixpkgs' Rust `waypipe` is Vulkan Video only. Leave nixpkgs' `waypipe` output
+untouched and let consumers choose the binary or wrap it.
+
+In C waypipe, `--video=h264,hw` sets `prefer_hwvideo`, enabling VA-API decode
+plus VPP output conversion on the local client and VA-API encode on the remote
+server (falling back to libx264 if VA-API encode setup fails). The client
+propagates `--video=h264,hw,bpf=...` to the remote in ssh mode. Local hardware
+decode falls back to software when the dmabuf width is not a multiple of 16
+(`pad_hardware_size`). The VA display is derived from the DRM render node via
+FFmpeg, so no `vaGetDisplayWl` shim is required.
+
 ## Local files
 
 `pkgs/zhaoxin` and `modules/nixos/mcAnMuXi-netboot/default.nix` use
