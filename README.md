@@ -333,10 +333,12 @@ as the tailnet.
 
 The system daemon's RDP credentials are separate from the user's login: after
 the first RDP password, GDM asks for the normal account login. They cannot be
-declared from this secret-free module, so configure them once per host:
+declared from this secret-free module, so configure them once per host and
+restart the daemon so it reloads the credential file:
 
 ```sh
-grdctl --system rdp set-credentials <username>
+grdctl --system rdp set-credentials rdp
+sudo systemctl restart gnome-remote-desktop.service
 ```
 
 The daemon stores credentials under `/var/lib/gnome-remote-desktop`; on a

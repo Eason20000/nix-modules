@@ -200,12 +200,14 @@ not a blanket `allowedTCPPorts` entry.
 
 The system RDP credentials are separate from the account password and are set
 imperatively with `grdctl --system rdp set-credentials <username>`. Do not try
-to write them in Nix. Persist `/var/lib/gnome-remote-desktop` with
-`my.nixos.impermanence.extraDirectories` so the certificate and credentials
-survive reboot. GRD tries TPM sealing only if the daemon user can access
-`/dev/tpm*`; on NixOS without `security.tpm2` udev rules it falls back to
-`credentials.ini` inside the LUKS-protected root. Leaving `security.tpm2` off
-is intentional for this module.
+to write them in Nix. The daemon loads credentials at startup, so restart
+`gnome-remote-desktop.service` after changing them; without the restart a
+connection fails with `Credentials are not set`. Persist
+`/var/lib/gnome-remote-desktop` with `my.nixos.impermanence.extraDirectories`
+so the certificate and credentials survive reboot. GRD tries TPM sealing only
+if the daemon user can access `/dev/tpm*`; on NixOS without `security.tpm2`
+udev rules it falls back to `credentials.ini` inside the LUKS-protected root.
+Leaving `security.tpm2` off is intentional for this module.
 
 Do not rely on the GNOME Settings Remote Login toggle: on NixOS the
 configuration service can fail to find `pkexec` in its PATH. The declarative
