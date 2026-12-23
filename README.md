@@ -134,8 +134,9 @@ generated policy file.
   host's LAN address from `my.nixos.net.address` and returns null when it is
   unset.
 
-The desktop firewall surface is limited to sshd and mDNS. Keep it that way when
-adding desktop services.
+The desktop public firewall surface is limited to sshd and mDNS. GNOME Remote
+Login is reachable only through trusted interfaces such as the tailnet. Keep it
+that way when adding desktop services.
 
 ## Minecraft club netboot
 
@@ -319,6 +320,31 @@ fails with `EBUSY` and the layout change is dropped; on an impermanence symlink
 the rename replaces the link with a file in the ephemeral root and the change
 is lost on reboot. Layout changes made in GNOME Settings are session only and
 revert to `/etc/xdg/monitors.xml` on reboot.
+
+## GNOME Remote Login (RDP)
+
+`my.nixos.desktop` enables GNOME's system remote-login daemon on port 3389 and
+starts it with `graphical.target`. `/etc/gnome-remote-desktop/grd.conf` enables
+RDP with credentials authentication, and a oneshot service generates a
+self-signed TLS certificate under `/var/lib/gnome-remote-desktop/certificates`
+before the daemon starts. The module does not open the firewall port; hosts
+that need remote access should expose it only through a trusted interface such
+as the tailnet.
+
+The system daemon's RDP credentials are separate from the user's login: after
+the first RDP password, GDM asks for the normal account login. They cannot be
+declared from this secret-free module, so configure them once per host:
+
+```sh
+grdctl --system rdp set-credentials <username>
+```
+
+The daemon stores credentials under `/var/lib/gnome-remote-desktop`; on a
+tmpfs root the module persists that directory through
+`my.nixos.impermanence.extraDirectories`. When the TPM device is not accessible
+to the `gnome-remote-desktop` user, GNOME Remote Desktop falls back to
+`credentials.ini` in that directory, which is protected by the encrypted root
+filesystem.
 
 ## Desktop printing
 
