@@ -21,6 +21,16 @@ in
       strata = final.callPackage ./strata.nix { };
       adw-xfwm4 = final.callPackage ./adw-xfwm4.nix { };
 
+      # 51.1 fixes the double unref during remote-login handover and ships the
+      # GDM CreateRemoteDisplay polkit rule that 51.0 lacks.
+      gnome-remote-desktop = prev.gnome-remote-desktop.overrideAttrs (old: {
+        version = "51.1";
+        src = final.fetchurl {
+          url = "mirror://gnome/sources/gnome-remote-desktop/51/gnome-remote-desktop-51.1.tar.xz";
+          hash = "sha256-PxRElIGEWQ6Xd+XjLahZf+16CFAfYwFVh7TboeUj+9U=";
+        };
+      });
+
       domino = final.callPackage ./domino.nix {
         inherit (inputs.erosanix.lib.${final.stdenv.hostPlatform.system})
           mkWindowsAppNoCC

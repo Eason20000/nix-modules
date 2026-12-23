@@ -213,13 +213,12 @@ Do not rely on the GNOME Settings Remote Login toggle: on NixOS the
 configuration service can fail to find `pkexec` in its PATH. The declarative
 `grd.conf` and explicit `graphical.target` want avoid that path.
 
-GDM 51 ships a polkit rule that only authorizes
-`org.gnome.displaymanager.displayfactory.manage-user-displays` for
-`gnome-headless-session@...` subjects, but the remote-login system daemon calls
-`CreateRemoteDisplay` as `gnome-remote-desktop.service`. Keep the module's
-polkit rule that grants this one action to `subject.user ==
-"gnome-remote-desktop"`; without it the first RDP authentication succeeds and
-GDM then aborts the connection with `Not authorized`.
+Keep the overlay's `gnome-remote-desktop` 51.1 pin. 51.0 lacks the GDM
+`CreateRemoteDisplay` polkit rule (GDM 51's stock rule only matches
+`gnome-headless-session@...`), so a successful RDP login is cancelled with
+`Not authorized`. 51.0 also has a double unref during the remote-login
+handover (`g_atomic_ref_count_dec: assertion 'old_value > 0' failed`), which
+leaves the client stuck after signing in at GDM. Both are fixed in 51.1.
 
 ## Desktop printing
 

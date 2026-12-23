@@ -348,10 +348,10 @@ to the `gnome-remote-desktop` user, GNOME Remote Desktop falls back to
 `credentials.ini` in that directory, which is protected by the encrypted root
 filesystem.
 
-The module also adds a polkit rule allowing `gnome-remote-desktop` to call
-GDM's `CreateRemoteDisplay`. GDM 51's own polkit rule only matches
-`gnome-headless-session@...` subjects, so otherwise a successful RDP login is
-cancelled with `Not authorized for action org.gnome.displaymanager.displayfactory.manage-user-displays`.
+The overlay pins `gnome-remote-desktop` 51.1, which fixes the remote-login
+handover double-unref and ships the polkit rule that lets the system daemon
+call GDM's `CreateRemoteDisplay`. 51.0 gets cancelled after authentication
+with `Not authorized for action org.gnome.displaymanager.displayfactory.manage-user-displays`.
 
 ## Desktop printing
 
