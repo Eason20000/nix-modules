@@ -348,6 +348,11 @@ to the `gnome-remote-desktop` user, GNOME Remote Desktop falls back to
 `credentials.ini` in that directory, which is protected by the encrypted root
 filesystem.
 
+The module also adds a polkit rule allowing `gnome-remote-desktop` to call
+GDM's `CreateRemoteDisplay`. GDM 51's own polkit rule only matches
+`gnome-headless-session@...` subjects, so otherwise a successful RDP login is
+cancelled with `Not authorized for action org.gnome.displaymanager.displayfactory.manage-user-displays`.
+
 ## Desktop printing
 
 `my.nixos.desktop` enables CUPS with the `gutenprint`, `hplipWithPlugin`, and

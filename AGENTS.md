@@ -213,6 +213,14 @@ Do not rely on the GNOME Settings Remote Login toggle: on NixOS the
 configuration service can fail to find `pkexec` in its PATH. The declarative
 `grd.conf` and explicit `graphical.target` want avoid that path.
 
+GDM 51 ships a polkit rule that only authorizes
+`org.gnome.displaymanager.displayfactory.manage-user-displays` for
+`gnome-headless-session@...` subjects, but the remote-login system daemon calls
+`CreateRemoteDisplay` as `gnome-remote-desktop.service`. Keep the module's
+polkit rule that grants this one action to `subject.user ==
+"gnome-remote-desktop"`; without it the first RDP authentication succeeds and
+GDM then aborts the connection with `Not authorized`.
+
 ## Desktop printing
 
 `my.nixos.desktop` enables CUPS and `services.avahi.nssmdns4`. The Avahi daemon

@@ -91,6 +91,19 @@ in
     # systemd.packages only links the daemon unit; it does not enable it.
     systemd.targets.graphical.wants = [ "gnome-remote-desktop.service" ];
 
+    # GDM 51's polkit rule only authorizes CreateRemoteDisplay for
+    # gnome-headless-session@... units, while the remote-login daemon runs as
+    # gnome-remote-desktop.service. Without this rule, authentication succeeds
+    # and then GDM rejects the remote display with "Not authorized".
+    security.polkit.extraConfig = ''
+      polkit.addRule(function(action, subject) {
+        if (action.id == "org.gnome.displaymanager.displayfactory.manage-user-displays" &&
+            subject.user == "gnome-remote-desktop") {
+          return polkit.Result.YES;
+        }
+      });
+    '';
+
     boot = {
       kernelParams = [
         "quiet"
