@@ -172,22 +172,29 @@ directive, `mdmon` crashes and NixOS warns.
 ## Display configuration
 
 `my.nixos.desktop.enable` is the shared desktop base: CUPS printing, Avahi with
-nss-mdns, PipeWire, fonts, ibus/rime, Bluetooth, ratbagd, flatpak, rtkit, and
-the boot console settings. The session and the display manager are separate
-switches on top of it: `my.nixos.desktop.gnome.enable` (desktopManager.gnome,
-its package exclusions, the GDM dconf defaults, and the Mutter monitor layout)
-and `my.nixos.desktop.gdm.enable`. Both default to `enable`, so enabling the
-module still produces the full GNOME stack; a host running another compositor
-sets `gnome.enable = false` and keeps the base. GDM's greeter is
-gnome-shell-based, so `gdm.enable` keeps gnome-shell in the closure even
-without the GNOME session.
+nss-mdns, PipeWire, fonts, ibus/rime, Bluetooth, ratbagd, flatpak, rtkit, the
+boot console settings, and GDM. GDM follows the base unconditionally: its
+greeter is gnome-shell/Mutter based and reads the system `monitors.xml` and
+`programs.dconf.profiles.gdm`, so the greeter-side configuration stays on
+regardless of the session.
+
+The session is selected by `my.nixos.desktop.type`, an enum with exactly one
+value (`"gnome"` today; `"denial"` comes with the Denial wiring). The GNOME
+session block (`desktopManager.gnome`, `environment.gnome.excludePackages`,
+and the `gnome-software` `mkForce false`) is gated on `type == "gnome"`. Keep
+session-specific settings inside that gate, greeter/base settings outside it.
+
+GNOME Remote Desktop is not managed here. Current nixpkgs enables the
+`gnome-remote-desktop` package and links its units through
+`services.gnome.core-os-services` whenever the GNOME desktop manager is on;
+with no declarative `grd.conf` and no `graphical.target` want the daemon stays
+dormant and no RDP listener exists. Do not re-add the pin or the service
+wiring without a product decision.
 
 `my.nixos.desktop.monitorLayout` installs the consumer's `monitors.xml` as
-`/etc/xdg/monitors.xml`, but only when `gnome.enable` is set: the file is
-Mutter-specific. Mutter reads system configuration directories in every
-session, so this file covers both the GDM greeter and the desktop session. Keep
-the layout path in the consumer: it is host-specific and contains monitor serial
-numbers.
+`/etc/xdg/monitors.xml`; the file is Mutter-specific and is read by both the
+GDM greeter and the GNOME session. Keep the layout path in the consumer: it is
+host-specific and contains monitor serial numbers.
 
 Never route this through `my.home.impermanence.extraFiles`. Mutter saves
 `~/.config/monitors.xml` with `G_FILE_CREATE_REPLACE_DESTINATION`, so the write

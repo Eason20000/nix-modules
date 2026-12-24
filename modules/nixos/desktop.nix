@@ -12,28 +12,14 @@ in
   options.my.nixos.desktop = {
     enable = lib.mkEnableOption "";
 
-    gnome.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = cfg.enable;
-      defaultText = lib.literalExpression "config.my.nixos.desktop.enable";
+    type = lib.mkOption {
+      type = lib.types.enum [ "gnome" ];
+      default = "gnome";
+      example = "gnome";
       description = ''
-        The GNOME session itself: `desktopManager.gnome`, its package
-        exclusions, the GDM dconf defaults, and the Mutter `monitors.xml`
-        layout. Defaults to the master `enable` switch, so enabling the module
-        still produces the full GNOME stack. Set it to `false` explicitly when
-        another compositor replaces GNOME; the shared base under `enable`
-        stays on either way.
-      '';
-    };
-
-    gdm.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = cfg.enable;
-      defaultText = lib.literalExpression "config.my.nixos.desktop.enable";
-      description = ''
-        The GDM display manager. Its greeter is gnome-shell based, so GDM
-        keeps gnome-shell in the closure even when the GNOME session is
-        disabled; disable it too to run without a login screen.
+        The desktop session to enable. Exactly one session is selected and
+        the shared base under `enable` stays on regardless; a `"denial"`
+        value will be added together with the Denial compositor wiring.
       '';
     };
 
@@ -41,11 +27,10 @@ in
       type = lib.types.nullOr lib.types.path;
       default = null;
       description = ''
-        Mutter monitor configuration installed as /etc/xdg/monitors.xml, but
-        only when `gnome.enable` is set: the file is Mutter-specific. Mutter
-        reads it as a system configuration in every session, including the GDM
-        greeter, so it sets both the login screen and the desktop layout.
-        Session-level changes made in GNOME Settings are written to
+        Mutter monitor configuration installed as /etc/xdg/monitors.xml.
+        Mutter reads it as a system configuration in every session, including
+        the GDM greeter, so it sets both the login screen and the desktop
+        layout. Session-level changes made in GNOME Settings are written to
         `~/.config/monitors.xml` and shadow this file until the next reboot.
 
         Do not persist `~/.config/monitors.xml` with impermanence instead:
@@ -79,6 +64,14 @@ in
         enable = true;
         nssmdns4 = true;
       };
+
+      # GDM follows the desktop base: its greeter is gnome-shell/Mutter-based
+      # and reads the system monitors.xml and the gdm dconf profile below, so
+      # the greeter-side configuration does not depend on the session.
+      displayManager.gdm = {
+        enable = true;
+        autoSuspend = false;
+      };
     };
 
     # Queues live in /var/lib/cups/printers.conf, which the tmpfs root
@@ -93,12 +86,6 @@ in
       alsa.support32Bit = true;
       pulse.enable = true;
     };
-
-    # Current nixpkgs defaults GNOME Remote Desktop on. This module dropped
-    # the RDP wiring (daemon config, TLS oneshot, persistence), so pin the
-    # service off to keep the package and its units out of the closure, also
-    # when the GNOME session itself is disabled.
-    services.gnome.gnome-remote-desktop.enable = false;
 
     hardware.bluetooth = {
       enable = true;
@@ -177,16 +164,20 @@ in
       loader.timeout = 0;
     };
 
-    # GNOME session.
-    services.desktopManager.gnome.enable = lib.mkIf cfg.gnome.enable true;
-    environment.gnome.excludePackages = lib.mkIf cfg.gnome.enable [
+    # GNOME session. GNOME Remote Desktop is deliberately not configured
+    # here: current nixpkgs enables the daemon package dormantly through
+    # services.gnome.core-os-services whenever the GNOME desktop manager is
+    # on, but with no declarative configuration and no graphical.target want
+    # the daemon never starts and no RDP listener exists.
+    services.desktopManager.gnome.enable = lib.mkIf (cfg.type == "gnome") true;
+    environment.gnome.excludePackages = lib.mkIf (cfg.type == "gnome") [
       pkgs.gnome-tour
     ];
-    services.gnome.gnome-software.enable = lib.mkIf cfg.gnome.enable (lib.mkForce false);
+    services.gnome.gnome-software.enable = lib.mkIf (cfg.type == "gnome") (lib.mkForce false);
 
-    # GNOME font defaults and Mutter's framebuffer scaling for the GDM
-    # greeter and the session; both are GNOME/Mutter-specific.
-    programs.dconf.profiles.gdm.databases = lib.mkIf cfg.gnome.enable [
+    # Greeter-side defaults for the gdm user: GNOME fonts and Mutter's
+    # framebuffer scaling (the greeter runs Mutter too, on high-DPI panels).
+    programs.dconf.profiles.gdm.databases = [
       {
         lockAll = true;
         settings = {
@@ -202,14 +193,8 @@ in
       }
     ];
 
-    environment.etc."xdg/monitors.xml" = lib.mkIf (cfg.gnome.enable && cfg.monitorLayout != null) {
+    environment.etc."xdg/monitors.xml" = lib.mkIf (cfg.monitorLayout != null) {
       source = cfg.monitorLayout;
-    };
-
-    # Display manager.
-    services.displayManager.gdm = lib.mkIf cfg.gdm.enable {
-      enable = true;
-      autoSuspend = false;
     };
   };
 }

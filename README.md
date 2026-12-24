@@ -308,18 +308,23 @@ directives. Disable it with
 
 `my.nixos.desktop.enable` turns on the shared desktop base: CUPS printing,
 Avahi with nss-mdns, PipeWire, fonts, ibus/rime, Bluetooth, ratbagd, flatpak,
-rtkit, and the boot console settings. The session and the display manager are
-separate switches on top of it: `my.nixos.desktop.gnome.enable` (GNOME, its
-package exclusions, the GDM dconf defaults, and the Mutter monitor layout) and
-`my.nixos.desktop.gdm.enable`. Both default to the master switch, so enabling
-the module still produces the full GNOME stack; a host running another
-compositor sets `gnome.enable = false` and keeps the base. GDM's greeter is
-gnome-shell-based, so `gdm.enable` keeps gnome-shell in the closure even
-without the GNOME session.
+rtkit, and the boot console settings. It also enables GDM unconditionally: the
+greeter is gnome-shell/Mutter based and reads the system `monitors.xml` and
+the gdm dconf profile, so the greeter-side configuration does not depend on
+the session.
+
+The session is selected by `my.nixos.desktop.type`, an enum that always has
+exactly one value (`"gnome"` today; a `"denial"` value will come with the
+Denial compositor wiring). The GNOME session (`desktopManager.gnome`, its
+package exclusions, and the `gnome-software` override) is enabled only when
+`type == "gnome"`. GNOME Remote Desktop is not managed by this module: current
+nixpkgs enables the daemon package through `services.gnome.core-os-services`
+whenever the GNOME desktop manager is on, but without declarative configuration
+or a `graphical.target` want the daemon never starts and no RDP listener
+exists.
 
 `my.nixos.desktop.monitorLayout` installs a Mutter `monitors.xml` as
-`/etc/xdg/monitors.xml`, but only when `gnome.enable` is set. Mutter also reads
-`monitors.xml` from
+`/etc/xdg/monitors.xml`. Mutter also reads `monitors.xml` from
 `g_get_system_config_dirs()`, so one system configuration covers both the GDM
 greeter and the desktop session. Pass a path from the consuming host; that
 keeps the layout and its monitor serial numbers out of this repository.
