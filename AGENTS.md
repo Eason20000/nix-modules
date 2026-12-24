@@ -71,8 +71,7 @@ counterpart of `tailnet.nix`:
 - `my.lib.mkHeadscalePolicy` must always emit `grants` (empty means deny all;
   omitted means allow all). Keep that distinction when changing the helper.
 
-The desktop public firewall surface is sshd and mDNS; GNOME Remote Login is
-served only over trusted interfaces such as the tailnet. Keep it that way when
+The desktop public firewall surface is sshd and mDNS. Keep it that way when
 adding desktop services.
 
 ## Interactive shell
@@ -172,8 +171,20 @@ directive, `mdmon` crashes and NixOS warns.
 
 ## Display configuration
 
+`my.nixos.desktop.enable` is the shared desktop base: CUPS printing, Avahi with
+nss-mdns, PipeWire, fonts, ibus/rime, Bluetooth, ratbagd, flatpak, rtkit, and
+the boot console settings. The session and the display manager are separate
+switches on top of it: `my.nixos.desktop.gnome.enable` (desktopManager.gnome,
+its package exclusions, the GDM dconf defaults, and the Mutter monitor layout)
+and `my.nixos.desktop.gdm.enable`. Both default to `enable`, so enabling the
+module still produces the full GNOME stack; a host running another compositor
+sets `gnome.enable = false` and keeps the base. GDM's greeter is
+gnome-shell-based, so `gdm.enable` keeps gnome-shell in the closure even
+without the GNOME session.
+
 `my.nixos.desktop.monitorLayout` installs the consumer's `monitors.xml` as
-`/etc/xdg/monitors.xml`. Mutter reads system configuration directories in every
+`/etc/xdg/monitors.xml`, but only when `gnome.enable` is set: the file is
+Mutter-specific. Mutter reads system configuration directories in every
 session, so this file covers both the GDM greeter and the desktop session. Keep
 the layout path in the consumer: it is host-specific and contains monitor serial
 numbers.
@@ -185,47 +196,13 @@ mount, and replaces an impermanence symlink with a regular file in the ephemeral
 root. `/etc/xdg/monitors.xml` is read-only from Mutter's point of view and
 therefore safe.
 
-## GNOME Remote Login (RDP)
-
-`my.nixos.desktop` enables `services.gnome.gnome-remote-desktop` and starts the
-system daemon by adding `gnome-remote-desktop.service` to
-`systemd.targets.graphical.wants`; the package unit is only linked by
-`systemd.packages` and does not self-enable. It declares
-`/etc/gnome-remote-desktop/grd.conf` with `enabled=true`, port 3389, credentials
-authentication, and TLS paths under `/var/lib/gnome-remote-desktop/certificates`.
-A `gnome-remote-desktop-tls` oneshot runs as the daemon user and generates the
-self-signed certificate when missing, ordered before the daemon. Keep the
-firewall closed: desktop access is via trusted interfaces such as the tailnet,
-not a blanket `allowedTCPPorts` entry.
-
-The system RDP credentials are separate from the account password and are set
-imperatively with `grdctl --system rdp set-credentials <username>`. Do not try
-to write them in Nix. The daemon loads credentials at startup, so restart
-`gnome-remote-desktop.service` after changing them; without the restart a
-connection fails with `Credentials are not set`. Persist
-`/var/lib/gnome-remote-desktop` with `my.nixos.impermanence.extraDirectories`
-so the certificate and credentials survive reboot. GRD tries TPM sealing only
-if the daemon user can access `/dev/tpm*`; on NixOS without `security.tpm2`
-udev rules it falls back to `credentials.ini` inside the LUKS-protected root.
-Leaving `security.tpm2` off is intentional for this module.
-
-Do not rely on the GNOME Settings Remote Login toggle: on NixOS the
-configuration service can fail to find `pkexec` in its PATH. The declarative
-`grd.conf` and explicit `graphical.target` want avoid that path.
-
-Keep the overlay's `gnome-remote-desktop` 51.1 pin. 51.0 lacks the GDM
-`CreateRemoteDisplay` polkit rule (GDM 51's stock rule only matches
-`gnome-headless-session@...`), so a successful RDP login is cancelled with
-`Not authorized`. 51.0 also has a double unref during the remote-login
-handover (`g_atomic_ref_count_dec: assertion 'old_value > 0' failed`), which
-leaves the client stuck after signing in at GDM. Both are fixed in 51.1.
-
 ## Desktop printing
 
-`my.nixos.desktop` enables CUPS and `services.avahi.nssmdns4`. The Avahi daemon
-itself comes from GNOME's desktop module, but nss-mdns is what makes `*.local`
-resolve through `getaddrinfo()`; without it CUPS refuses to add a DNS-SD
-printer with `Unable to connect to <name>.local:631: Name or service not
+`my.nixos.desktop` enables CUPS and `services.avahi.nssmdns4`. The base turns
+`services.avahi` on itself (the GNOME desktop module also enables it, but the
+base must not depend on a session being present), and nss-mdns is what makes
+`*.local` resolve through `getaddrinfo()`; without it CUPS refuses to add a
+DNS-SD printer with `Unable to connect to <name>.local:631: Name or service not
 known`. Enable only `nssmdns4`: mDNS printers rarely publish AAAA records, and
 an IPv6 minimal module can hand out a stale link-local address.
 

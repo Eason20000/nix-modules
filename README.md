@@ -306,8 +306,20 @@ directives. Disable it with
 
 ## Display configuration
 
+`my.nixos.desktop.enable` turns on the shared desktop base: CUPS printing,
+Avahi with nss-mdns, PipeWire, fonts, ibus/rime, Bluetooth, ratbagd, flatpak,
+rtkit, and the boot console settings. The session and the display manager are
+separate switches on top of it: `my.nixos.desktop.gnome.enable` (GNOME, its
+package exclusions, the GDM dconf defaults, and the Mutter monitor layout) and
+`my.nixos.desktop.gdm.enable`. Both default to the master switch, so enabling
+the module still produces the full GNOME stack; a host running another
+compositor sets `gnome.enable = false` and keeps the base. GDM's greeter is
+gnome-shell-based, so `gdm.enable` keeps gnome-shell in the closure even
+without the GNOME session.
+
 `my.nixos.desktop.monitorLayout` installs a Mutter `monitors.xml` as
-`/etc/xdg/monitors.xml`. Mutter also reads `monitors.xml` from
+`/etc/xdg/monitors.xml`, but only when `gnome.enable` is set. Mutter also reads
+`monitors.xml` from
 `g_get_system_config_dirs()`, so one system configuration covers both the GDM
 greeter and the desktop session. Pass a path from the consuming host; that
 keeps the layout and its monitor serial numbers out of this repository.
@@ -321,44 +333,12 @@ the rename replaces the link with a file in the ephemeral root and the change
 is lost on reboot. Layout changes made in GNOME Settings are session only and
 revert to `/etc/xdg/monitors.xml` on reboot.
 
-## GNOME Remote Login (RDP)
-
-`my.nixos.desktop` enables GNOME's system remote-login daemon on port 3389 and
-starts it with `graphical.target`. `/etc/gnome-remote-desktop/grd.conf` enables
-RDP with credentials authentication, and a oneshot service generates a
-self-signed TLS certificate under `/var/lib/gnome-remote-desktop/certificates`
-before the daemon starts. The module does not open the firewall port; hosts
-that need remote access should expose it only through a trusted interface such
-as the tailnet.
-
-The system daemon's RDP credentials are separate from the user's login: after
-the first RDP password, GDM asks for the normal account login. They cannot be
-declared from this secret-free module, so configure them once per host and
-restart the daemon so it reloads the credential file:
-
-```sh
-grdctl --system rdp set-credentials rdp
-sudo systemctl restart gnome-remote-desktop.service
-```
-
-The daemon stores credentials under `/var/lib/gnome-remote-desktop`; on a
-tmpfs root the module persists that directory through
-`my.nixos.impermanence.extraDirectories`. When the TPM device is not accessible
-to the `gnome-remote-desktop` user, GNOME Remote Desktop falls back to
-`credentials.ini` in that directory, which is protected by the encrypted root
-filesystem.
-
-The overlay pins `gnome-remote-desktop` 51.1, which fixes the remote-login
-handover double-unref and ships the polkit rule that lets the system daemon
-call GDM's `CreateRemoteDisplay`. 51.0 gets cancelled after authentication
-with `Not authorized for action org.gnome.displaymanager.displayfactory.manage-user-displays`.
-
 ## Desktop printing
 
 `my.nixos.desktop` enables CUPS with the `gutenprint`, `hplipWithPlugin`, and
-`splix` driver packages, and pairs it with `services.avahi.nssmdns4`. GNOME's
-desktop module already turns Avahi on, but without nss-mdns `getaddrinfo()`
-cannot resolve `*.local`, so adding a DNS-SD printer fails with
+`splix` driver packages, and pairs it with `services.avahi.nssmdns4`. The base
+enables `services.avahi` itself, but without nss-mdns `getaddrinfo()` cannot
+resolve `*.local`, so adding a DNS-SD printer fails with
 `Unable to connect to <name>.local:631: Name or service not known`. Only the
 IPv4 minimal module is enabled: mDNS printers rarely publish AAAA records, and
 a stale link-local address is worse than no address.

@@ -7,138 +7,84 @@
 
 let
   cfg = config.my.nixos.desktop;
-
 in
 {
   options.my.nixos.desktop = {
     enable = lib.mkEnableOption "";
 
+    gnome.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = cfg.enable;
+      defaultText = lib.literalExpression "config.my.nixos.desktop.enable";
+      description = ''
+        The GNOME session itself: `desktopManager.gnome`, its package
+        exclusions, the GDM dconf defaults, and the Mutter `monitors.xml`
+        layout. Defaults to the master `enable` switch, so enabling the module
+        still produces the full GNOME stack. Set it to `false` explicitly when
+        another compositor replaces GNOME; the shared base under `enable`
+        stays on either way.
+      '';
+    };
+
+    gdm.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = cfg.enable;
+      defaultText = lib.literalExpression "config.my.nixos.desktop.enable";
+      description = ''
+        The GDM display manager. Its greeter is gnome-shell based, so GDM
+        keeps gnome-shell in the closure even when the GNOME session is
+        disabled; disable it too to run without a login screen.
+      '';
+    };
+
     monitorLayout = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
       default = null;
       description = ''
-        Monitor configuration installed as /etc/xdg/monitors.xml.
+        Mutter monitor configuration installed as /etc/xdg/monitors.xml, but
+        only when `gnome.enable` is set: the file is Mutter-specific. Mutter
+        reads it as a system configuration in every session, including the GDM
+        greeter, so it sets both the login screen and the desktop layout.
+        Session-level changes made in GNOME Settings are written to
+        `~/.config/monitors.xml` and shadow this file until the next reboot.
 
-        Mutter reads it as a system configuration in every session,
-        including the GDM greeter, so it sets both the login screen and
-        the desktop layout. Session-level changes made in GNOME Settings
-        are written to `~/.config/monitors.xml` and shadow this file
-        until the next reboot.
-
-        Do not persist `~/.config/monitors.xml` with impermanence
-        instead: Mutter replaces it with `rename()`, which fails with
-        EBUSY on a bind mount.
+        Do not persist `~/.config/monitors.xml` with impermanence instead:
+        Mutter replaces it with `rename()`, which fails with EBUSY on a bind
+        mount.
       '';
     };
   };
 
   config = lib.mkIf cfg.enable {
     services = {
-      desktopManager.gnome.enable = true;
-      displayManager.gdm = {
+      ratbagd.enable = true;
+      flatpak.enable = true;
+      printing = {
         enable = true;
-        autoSuspend = false;
+        drivers = with pkgs; [
+          gutenprint
+          hplipWithPlugin
+          splix
+        ];
       };
-    };
 
-    services.gnome.gnome-remote-desktop.enable = true;
-    services.gnome.gnome-software.enable = lib.mkForce false;
-
-    # GNOME Remote Login: the system daemon authenticates the RDP connection
-    # and hands it to GDM, where users sign in with their normal accounts.
-    # Keep the port off the firewall; tailnet hosts reach it through the
-    # trusted tailscale0 interface. The daemon reads this config once and
-    # watches it, while credentials are written separately by `grdctl --system`.
-    environment.etc."gnome-remote-desktop/grd.conf".text = ''
-      [RDP]
-      enabled=true
-      port=3389
-      auth-methods=credentials;
-      tls-cert=/var/lib/gnome-remote-desktop/certificates/tls.crt
-      tls-key=/var/lib/gnome-remote-desktop/certificates/tls.key
-    '';
-
-    # RDP requires a TLS certificate. Keep it on the persistent state directory
-    # and generate it once as the daemon user, before the daemon starts.
-    systemd.services.gnome-remote-desktop-tls = {
-      description = "Generate GNOME Remote Desktop TLS certificate";
-      wantedBy = [ "graphical.target" ];
-      before = [ "gnome-remote-desktop.service" ];
-      path = with pkgs; [
-        coreutils
-        openssl
-      ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        User = "gnome-remote-desktop";
-        Group = "gnome-remote-desktop";
-        UMask = "0077";
+      # mDNS printer discovery: only nss-mdns makes `*.local` resolvable
+      # through getaddrinfo. Without it CUPS cannot add a discovered printer:
+      # "Unable to connect to <name>.local:631: Name or service not known".
+      # IPv4 only; mDNS printers rarely publish AAAA records, and a stale
+      # link-local address would be worse than no address. The GNOME module
+      # also turns Avahi on, but the base enables it explicitly so non-GNOME
+      # sessions keep mDNS as well.
+      avahi = {
+        enable = true;
+        nssmdns4 = true;
       };
-      script = ''
-        certDir=/var/lib/gnome-remote-desktop/certificates
-        if [ ! -s "$certDir/tls.crt" ] || [ ! -s "$certDir/tls.key" ]; then
-          install -d -m 0700 "$certDir"
-          openssl req -x509 -newkey rsa:4096 -nodes -days 3650 \
-            -subj "/CN=${config.networking.hostName}" \
-            -keyout "$certDir/tls.key" \
-            -out "$certDir/tls.crt"
-          chmod 0600 "$certDir/tls.key"
-        fi
-      '';
-    };
-
-    # systemd.packages only links the daemon unit; it does not enable it.
-    systemd.targets.graphical.wants = [ "gnome-remote-desktop.service" ];
-
-    boot = {
-      kernelParams = [
-        "quiet"
-        "rd.udev.log_level=3"
-        "rd.systemd.show_status=auto"
-      ];
-      consoleLogLevel = 3;
-      plymouth.enable = true;
-      loader.timeout = 0;
-    };
-
-    services.ratbagd.enable = true;
-    services.flatpak.enable = true;
-    services.printing = {
-      enable = true;
-      drivers = with pkgs; [
-        gutenprint
-        hplipWithPlugin
-        splix
-      ];
-    };
-
-    # GNOME already turns Avahi on, but only nss-mdns makes `*.local`
-    # resolvable through getaddrinfo. Without it CUPS cannot add an mDNS
-    # printer: "Unable to connect to <name>.local:631: Name or service
-    # not known". IPv4 only; mDNS printers rarely publish AAAA records,
-    # and a stale link-local address would be worse than no address.
-    services.avahi = {
-      enable = true;
-      nssmdns4 = true;
     };
 
     # Queues live in /var/lib/cups/printers.conf, which the tmpfs root
-    # would drop on every reboot. /var/cache/cups is regenerated by
-    # cupsd, so it is not persisted.
-    #
-    # GNOME Remote Desktop writes its TLS files and RDP credentials under its
-    # home directory. Without persisting it, the certificate and the
-    # grdctl-configured credentials disappear on every reboot.
-    my.nixos.impermanence.extraDirectories = [
-      "/var/lib/cups"
-      {
-        directory = "/var/lib/gnome-remote-desktop";
-        user = "gnome-remote-desktop";
-        group = "gnome-remote-desktop";
-        mode = "0700";
-      }
-    ];
+    # would drop on every reboot. /var/cache/cups is regenerated by cupsd,
+    # so it is not persisted.
+    my.nixos.impermanence.extraDirectories = [ "/var/lib/cups" ];
 
     security.rtkit.enable = true;
     services.pipewire = {
@@ -147,6 +93,12 @@ in
       alsa.support32Bit = true;
       pulse.enable = true;
     };
+
+    # Current nixpkgs defaults GNOME Remote Desktop on. This module dropped
+    # the RDP wiring (daemon config, TLS oneshot, persistence), so pin the
+    # service off to keep the package and its units out of the closure, also
+    # when the GNOME session itself is disabled.
+    services.gnome.gnome-remote-desktop.enable = false;
 
     hardware.bluetooth = {
       enable = true;
@@ -189,31 +141,9 @@ in
       };
     };
 
-    environment.gnome.excludePackages = [ pkgs.gnome-tour ];
-
     environment.systemPackages = with pkgs; [
       file-roller
       resources
-    ];
-
-    environment.etc."xdg/monitors.xml" = lib.mkIf (cfg.monitorLayout != null) {
-      source = cfg.monitorLayout;
-    };
-
-    programs.dconf.profiles.gdm.databases = [
-      {
-        lockAll = true;
-        settings = {
-          "org/gnome/desktop/interface" = {
-            document-font-name = "Sans 11";
-            font-name = "Sans 11";
-            monospace-font-name = "Monospace 11";
-          };
-          "org/gnome/mutter" = {
-            experimental-features = [ "scale-monitor-framebuffer" ];
-          };
-        };
-      }
     ];
 
     i18n.inputMethod = {
@@ -236,6 +166,50 @@ in
       "QT_IM_MODULE" = lib.mkForce null;
     };
 
-  };
+    boot = {
+      kernelParams = [
+        "quiet"
+        "rd.udev.log_level=3"
+        "rd.systemd.show_status=auto"
+      ];
+      consoleLogLevel = 3;
+      plymouth.enable = true;
+      loader.timeout = 0;
+    };
 
+    # GNOME session.
+    services.desktopManager.gnome.enable = lib.mkIf cfg.gnome.enable true;
+    environment.gnome.excludePackages = lib.mkIf cfg.gnome.enable [
+      pkgs.gnome-tour
+    ];
+    services.gnome.gnome-software.enable = lib.mkIf cfg.gnome.enable (lib.mkForce false);
+
+    # GNOME font defaults and Mutter's framebuffer scaling for the GDM
+    # greeter and the session; both are GNOME/Mutter-specific.
+    programs.dconf.profiles.gdm.databases = lib.mkIf cfg.gnome.enable [
+      {
+        lockAll = true;
+        settings = {
+          "org/gnome/desktop/interface" = {
+            document-font-name = "Sans 11";
+            font-name = "Sans 11";
+            monospace-font-name = "Monospace 11";
+          };
+          "org/gnome/mutter" = {
+            experimental-features = [ "scale-monitor-framebuffer" ];
+          };
+        };
+      }
+    ];
+
+    environment.etc."xdg/monitors.xml" = lib.mkIf (cfg.gnome.enable && cfg.monitorLayout != null) {
+      source = cfg.monitorLayout;
+    };
+
+    # Display manager.
+    services.displayManager.gdm = lib.mkIf cfg.gdm.enable {
+      enable = true;
+      autoSuspend = false;
+    };
+  };
 }
