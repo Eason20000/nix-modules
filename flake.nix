@@ -52,11 +52,11 @@
 
     prelude.url = "github:Eason20000/prelude/v0.1.3";
 
-    # Follow the host nixpkgs so the compositor, shell and engine build with
-    # the host toolchain; this forgoes the upstream Cachix cache.
+    # Denial's nixpkgs stays pinned: its Flutter helper is taken from that
+    # nixpkgs and does not support the unstable Flutter API. The unstable
+    # validation set follows the host nixpkgs instead.
     denial = {
       url = "github:denialwm/denial";
-      inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgsUnstable.follows = "nixpkgs";
     };
   };

@@ -318,9 +318,11 @@ exactly one value: `"gnome"` or `"denial"`. The GNOME session
 (`desktopManager.gnome`, its package exclusions, and the `gnome-software`
 override) is enabled only when `type == "gnome"`; `"denial"` enables the
 Denial compositor through its `programs.denial` module, a flake input of this
-repository wired through `nixosModules.default`. Denial's `nixpkgs` and
-`nixpkgsUnstable` inputs follow the host `nixpkgs`, so it builds with the host
-toolchain and does not hit the upstream Cachix cache. GNOME Remote Desktop is not managed by this module: current
+repository wired through `nixosModules.default`. Denial's `nixpkgs` stays
+pinned to its own lock because its Flutter helper does not support the current
+unstable Flutter module API; its `nixpkgsUnstable` input follows the host
+`nixpkgs`. The compositor and shell still build with the host package set via
+the module overlay. GNOME Remote Desktop is not managed by this module: current
 nixpkgs enables the daemon package through `services.gnome.core-os-services`
 whenever the GNOME desktop manager is on, but without declarative configuration
 or a `graphical.target` want the daemon never starts and no RDP listener
