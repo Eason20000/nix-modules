@@ -52,9 +52,13 @@
 
     prelude.url = "github:Eason20000/prelude/v0.1.3";
 
-    # No nixpkgs follows: Denial's Flutter engine cache key depends on its own
-    # pinned nixpkgs (see its packaging/nixos README).
-    denial.url = "github:denialwm/denial";
+    # Follow the host nixpkgs so the compositor, shell and engine build with
+    # the host toolchain; this forgoes the upstream Cachix cache.
+    denial = {
+      url = "github:denialwm/denial";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgsUnstable.follows = "nixpkgs";
+    };
   };
 
   outputs =

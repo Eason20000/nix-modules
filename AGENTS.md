@@ -183,8 +183,9 @@ value: `"gnome"` or `"denial"`. The GNOME session block
 (`desktopManager.gnome`, `environment.gnome.excludePackages`, and the
 `gnome-software` `mkForce false`) is gated on `type == "gnome"`; `"denial"`
 sets `programs.denial.enable` from the Denial flake input (wired through
-`nixosModules.default`, no nixpkgs follows — its engine cache key depends on
-its pinned nixpkgs). The home-manager `desktop/gnome` bundle (extensions,
+`nixosModules.default`; its `nixpkgs` and `nixpkgsUnstable` follow the host
+`nixpkgs`, so it builds with the host toolchain and forgoes the upstream
+Cachix cache). The home-manager `desktop/gnome` bundle (extensions,
 dconf, theme) follows the same gate via `osConfig`. Keep session-specific
 settings inside that gate, greeter/base settings outside it.
 
