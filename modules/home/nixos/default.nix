@@ -9,7 +9,6 @@
   imports = [
     ./data.nix
     ./impermanence
-    ./waydroid.nix
     ./kmscon-auto-tmux.nix
     ./xdg.nix
     ./ssh.nix

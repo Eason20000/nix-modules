@@ -16,7 +16,6 @@
     ./ssh.nix
     ./tailnet.nix
     ./virtualisation.nix
-    ./waydroid.nix
     ./home-manager.nix
     ./hardware
     ./build-machine.nix
