@@ -7,8 +7,7 @@
 }:
 
 {
-  imports = [
-    ./gnome
+  imports = lib.optionals (osConfig.my.nixos.desktop.type == "gnome") [ ./gnome ] ++ [
     ./obs.nix
     ./flatpak.nix
   ];

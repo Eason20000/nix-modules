@@ -51,6 +51,10 @@
     };
 
     prelude.url = "github:Eason20000/prelude/v0.1.3";
+
+    # No nixpkgs follows: Denial's Flutter engine cache key depends on its own
+    # pinned nixpkgs (see its packaging/nixos README).
+    denial.url = "github:denialwm/denial";
   };
 
   outputs =
@@ -67,6 +71,7 @@
     {
       nixosModules.default = {
         imports = [
+          inputs.denial.nixosModules.default
           ./modules/nixos
           ./pkgs
           ./lib

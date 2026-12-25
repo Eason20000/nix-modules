@@ -13,13 +13,16 @@ in
     enable = lib.mkEnableOption "";
 
     type = lib.mkOption {
-      type = lib.types.enum [ "gnome" ];
+      type = lib.types.enum [
+        "gnome"
+        "denial"
+      ];
       default = "gnome";
       example = "gnome";
       description = ''
         The desktop session to enable. Exactly one session is selected and
-        the shared base under `enable` stays on regardless; a `"denial"`
-        value will be added together with the Denial compositor wiring.
+        the shared base under `enable` stays on regardless. `"denial"` selects
+        the Denial compositor and enables its `programs.denial` module.
       '';
     };
 
@@ -163,6 +166,9 @@ in
       plymouth.enable = true;
       loader.timeout = 0;
     };
+
+    # Denial session, through the Denial flake's programs.denial module.
+    programs.denial.enable = lib.mkIf (cfg.type == "denial") true;
 
     # GNOME session. GNOME Remote Desktop is deliberately not configured
     # here: current nixpkgs enables the daemon package dormantly through

@@ -179,10 +179,14 @@ greeter is gnome-shell/Mutter based and reads the system `monitors.xml` and
 regardless of the session.
 
 The session is selected by `my.nixos.desktop.type`, an enum with exactly one
-value (`"gnome"` today; `"denial"` comes with the Denial wiring). The GNOME
-session block (`desktopManager.gnome`, `environment.gnome.excludePackages`,
-and the `gnome-software` `mkForce false`) is gated on `type == "gnome"`. Keep
-session-specific settings inside that gate, greeter/base settings outside it.
+value: `"gnome"` or `"denial"`. The GNOME session block
+(`desktopManager.gnome`, `environment.gnome.excludePackages`, and the
+`gnome-software` `mkForce false`) is gated on `type == "gnome"`; `"denial"`
+sets `programs.denial.enable` from the Denial flake input (wired through
+`nixosModules.default`, no nixpkgs follows — its engine cache key depends on
+its pinned nixpkgs). The home-manager `desktop/gnome` bundle (extensions,
+dconf, theme) follows the same gate via `osConfig`. Keep session-specific
+settings inside that gate, greeter/base settings outside it.
 
 GNOME Remote Desktop is not managed here. Current nixpkgs enables the
 `gnome-remote-desktop` package and links its units through
