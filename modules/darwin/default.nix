@@ -10,5 +10,6 @@
     ./ssh.nix
     ./headless.nix
     ./tailnet.nix
+    ./build-machine.nix
   ];
 }

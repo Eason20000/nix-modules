@@ -67,6 +67,39 @@ The consuming host must set the required `my.nixos.base` options and connect any
 secret files itself. For example, `my.nixos.buildMachine.sshKeyFile` is a path
 supplied by the consumer.
 
+## Build machines
+
+Builders declare themselves on their own host configurations; there is no
+central host list and no hardcoded tailnet domain.
+
+- A NixOS builder sets `my.nixos.buildMachine.builder.enable = true` with its
+  `hostName`, `publicHostKey`, `authorizedKeys`, `systems`, `maxJobs`,
+  `speedFactor`, `supportedFeatures`, `mandatoryFeatures`, `protocol`, and
+  `sshUser`. It creates the `nix-builder` system user and adds it to
+  `nix.settings.trusted-users`.
+- A nix-darwin host uses `my.darwin.buildMachine.builder` (native Darwin
+  builds, creates `nix-builder` with an explicit `uid`, `/bin/zsh` shell, and
+  authorized keys) and/or `my.darwin.buildMachine.linuxBuilder` (an on-demand
+  `aarch64-linux` guest via `pkgs.darwin.linux-builder-vz`). The wrapper exposes
+  `cores`, `memorySize` (MiB), `diskSize` (MiB), `idleTimeout` (seconds),
+  `ephemeral`, `nestedVirtualization`, and the same machine fields. Rosetta is
+  always disabled, so keep `kvm`/`nixos-test` out of `supportedFeatures` unless
+  `nestedVirtualization` is enabled and the guest really has `/dev/kvm`.
+  `idleTimeout` powers the guest off after the last forwarded SSH connection
+  closes; `ephemeral` only wipes the data disk when the launchd service starts.
+- Clients set `my.nixos.buildMachine.enable` or
+  `my.darwin.buildMachine.enable` plus `sshKeyFile`. `my.lib.queryBuildMachines`
+  collects the normalized exports from both `nixosConfigurations` and
+  `darwinConfigurations`, excluding the querying hostname; the module writes
+  `nix.buildMachines`, enables `nix.distributedBuilds` when any machine is
+  found, and sets `builders-use-substitutes = true`.
+- `supportedFeatures` is client-side scheduling metadata and must match what
+  the builder can actually do: R9P21-class Linux hosts can advertise
+  `benchmark big-parallel kvm nixos-test`; Darwin hosts advertise
+  `apple-virt benchmark big-parallel nixos-test`; a non-nested vzvm Linux guest
+  advertises only its real guest features (for example `benchmark big-parallel
+  gccarch-armv8-a uid-range devnet`).
+
 ## Homebrew
 
 `homebrew.onActivation.cleanup` is `"zap"`: packages not declared in the

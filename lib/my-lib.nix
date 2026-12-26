@@ -58,6 +58,29 @@ rec {
     in
     if first then lib.head (mapped ++ [ null ]) else lib.filter (v: v != null) mapped;
 
+  # Collect every build machine exported by the flake's NixOS and Darwin
+  # configurations. Builders declare themselves through
+  # my.nixos.buildMachine.builder or my.darwin.buildMachine.{builder,linuxBuilder};
+  # clients call this to build nix.buildMachines without a central host list.
+  # `exclude` is normally the querying host's networking.hostName.
+  queryBuildMachines =
+    inputs:
+    {
+      exclude ? null,
+    }:
+    let
+      keep = name: exclude == null || name != exclude;
+      nixos = lib.filterAttrs (name: _: keep name) (inputs.self.nixosConfigurations or { });
+      darwin = lib.filterAttrs (name: _: keep name) (inputs.self.darwinConfigurations or { });
+      fromNixos = lib.concatLists (
+        lib.mapAttrsToList (_: h: h.config.my.nixos.buildMachine.exports or [ ]) nixos
+      );
+      fromDarwin = lib.concatLists (
+        lib.mapAttrsToList (_: h: h.config.my.darwin.buildMachine.exports or [ ]) darwin
+      );
+    in
+    fromNixos ++ fromDarwin;
+
   # LAN address of a NixOS host without the CIDR suffix, or null when
   # my.nixos.net.address is unset.
   lanAddress =
