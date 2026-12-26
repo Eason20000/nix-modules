@@ -78,8 +78,10 @@ central host list and no hardcoded tailnet domain.
   `sshUser`. It creates the `nix-builder` system user and adds it to
   `nix.settings.trusted-users`.
 - A nix-darwin host uses `my.darwin.buildMachine.builder` (native Darwin
-  builds, creates `nix-builder` with an explicit `uid`, `/bin/zsh` shell, and
-  authorized keys) and/or `my.darwin.buildMachine.linuxBuilder` (an on-demand
+  builds, creates `nix-builder` with an explicit `uid`, `/bin/zsh` shell,
+  authorized keys, and registers it in `users.knownUsers` so nix-darwin's
+  activation actually creates the account) and/or
+  `my.darwin.buildMachine.linuxBuilder` (an on-demand
   `aarch64-linux` guest via `pkgs.darwin.linux-builder-vz`). The wrapper exposes
   `cores`, `memorySize` (MiB), `diskSize` (MiB), `idleTimeout` (seconds),
   `ephemeral`, `nestedVirtualization`, and the same machine fields. Rosetta is

@@ -296,6 +296,9 @@ in
         createHome = false;
         openssh.authorizedKeys.keys = cfg.builder.authorizedKeys;
       };
+      # nix-darwin only creates users listed in knownUsers (and only runs
+      # its user activation script when the list is non-empty).
+      users.knownUsers = [ "nix-builder" ];
       nix.settings.trusted-users = [ "nix-builder" ];
     })
 

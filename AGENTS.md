@@ -115,7 +115,10 @@ non-central declaration model: builder hosts declare their own role and
   builder ssh key and host key check enabled. The Darwin `nix-builder` user
   needs an explicit `uid`, a real shell (for example `/bin/zsh` so Nix's PATH
   is present over non-interactive SSH), `isHidden`, and
-  `openssh.authorizedKeys.keys`.
+  `openssh.authorizedKeys.keys`, and must be listed in `users.knownUsers`:
+  nix-darwin's user creation script skips users not in `knownUsers` (and is
+  not generated at all when the list is empty), so omitting it leaves the
+  account uncreated and remote SSH fails with no obvious config error.
 
 ## Interactive shell
 
