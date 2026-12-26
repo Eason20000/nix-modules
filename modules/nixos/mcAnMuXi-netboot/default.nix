@@ -567,10 +567,10 @@ let
             my.nixos = {
               hardware = {
                 # Follows the default kernel (my.nixos.hardware.zhaoxin
-                # no longer pins linuxPackages_6_6). Big-initrd boot
-                # issues (nixpkgs#203593) were bypassed with the initrd
-                # squashfs download below; re-verify on real machines
-                # after kernel bumps.
+                # no longer pins linuxPackages_6_6). Keep the initrd small:
+                # it downloads the Nix Store SquashFS through aria2 and
+                # opentracker instead of embedding it (avoids big-initrd
+                # boot issues, nixpkgs#203593).
                 # https://github.com/NixOS/nixpkgs/issues/203593
                 # https://github.com/NixOS/nixpkgs/pull/203750
                 zhaoxin.enable = true;
