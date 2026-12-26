@@ -87,8 +87,10 @@ central host list and no hardcoded tailnet domain.
   `nestedVirtualization` is enabled and the guest really has `/dev/kvm`.
   `idleTimeout` powers the guest off after the last forwarded SSH connection
   closes; `ephemeral` only wipes the data disk when the launchd service starts.
-- Clients set `my.nixos.buildMachine.enable` or
-  `my.darwin.buildMachine.enable` plus `sshKeyFile`. `my.lib.queryBuildMachines`
+- Client discovery is enabled by default; set
+  `my.nixos.buildMachine.enable = false` or
+  `my.darwin.buildMachine.enable = false` to opt out, and supply `sshKeyFile`
+  when machines are discovered. `my.lib.queryBuildMachines`
   collects the normalized exports from both `nixosConfigurations` and
   `darwinConfigurations`, excluding the querying hostname; the module writes
   `nix.buildMachines`, enables `nix.distributedBuilds` when any machine is

@@ -91,8 +91,9 @@ non-central declaration model: builder hosts declare their own role and
   the home opencode module; verify `nix eval ...config.nix.buildMachines` on
   both sides after changing the query.
 - `my.nixos.buildMachine.enable` and `my.darwin.buildMachine.enable` are client
-  switches; `builder.enable` is the host role. Keep assertions for missing
-  `hostName`, `publicHostKey`, `authorizedKeys`, `uid` (Darwin), and
+  switches and default to true; hosts opt out with `enable = false`.
+  `builder.enable` is the host role and stays opt-in. Keep assertions for
+  missing `hostName`, `publicHostKey`, `authorizedKeys`, `uid` (Darwin), and
   `sshKeyFile` when machines are discovered.
 - Do not advertise features that do not exist: nix-darwin's linux-builder
   defaults include `kvm`, but the vzvm wrapper disables Rosetta and defaults

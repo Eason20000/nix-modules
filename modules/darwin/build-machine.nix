@@ -37,7 +37,9 @@ let
 in
 {
   options.my.darwin.buildMachine = {
-    enable = lib.mkEnableOption "using the builders declared by other cluster hosts";
+    enable = lib.mkEnableOption "using the builders declared by other cluster hosts" // {
+      default = true;
+    };
 
     sshKeyFile = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
