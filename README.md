@@ -84,11 +84,13 @@ central host list and no hardcoded tailnet domain.
   account through macOS' SSH Service ACL, e.g. set
   `services.openssh.allowUsers = [ "<primary-user>" "nix-builder" ]`, otherwise
   sshd fails PAM account checks) and/or
-  `my.darwin.buildMachine.linuxBuilder` (advertises this host's Nix daemon as a
-  builder for another system such as `aarch64-linux`; the consumer configures
-  the Linux backend separately, for example
-  `input-output-hk/nix-linux-builder`'s `external-builders` integration).
-  `linuxBuilder` only declares endpoint/system/feature metadata for clients.
+  `my.darwin.buildMachine.linuxBuilder` (advertises a Linux builder backend
+  such as `input-output-hk/nix-linux-builder`'s `external-builders` or a
+  dedicated builder VM; the consumer configures the backend separately).
+  `linuxBuilder` only declares endpoint/system/feature metadata for clients;
+  its `hostName`, `port`, `sshUser`, and `publicHostKey` default to the
+  `builder` values but can point at a separate endpoint such as a VM SSH
+  service.
 - Client discovery is enabled by default; set
   `my.nixos.buildMachine.enable = false` or
   `my.darwin.buildMachine.enable = false` to opt out, and supply `sshKeyFile`

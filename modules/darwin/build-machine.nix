@@ -18,6 +18,22 @@ let
     inherit (cfg.builder) sshUser publicHostKey;
   };
 
+  linuxHostName =
+    if cfg.linuxBuilder.hostName != null then cfg.linuxBuilder.hostName else cfg.builder.hostName;
+
+  linuxPort = if cfg.linuxBuilder.port != null then cfg.linuxBuilder.port else cfg.builder.port;
+
+  linuxTransport = {
+    hostName = "${linuxHostName}:${toString linuxPort}";
+    sshUser =
+      if cfg.linuxBuilder.sshUser != null then cfg.linuxBuilder.sshUser else cfg.builder.sshUser;
+    publicHostKey =
+      if cfg.linuxBuilder.publicHostKey != null then
+        cfg.linuxBuilder.publicHostKey
+      else
+        cfg.builder.publicHostKey;
+  };
+
   toBuildMachine =
     m:
     {
@@ -137,18 +153,58 @@ in
 
     # Advertise an additional system served by a Linux builder backend on this
     # host (for example input-output-hk/nix-linux-builder's external-builders
-    # integration). The consumer configures that backend separately.
+    # integration or a dedicated builder VM). The consumer configures that
+    # backend separately. By default clients connect to this host's sshd as
+    # builder.sshUser; hostName, port, sshUser and publicHostKey override the
+    # endpoint for backends that listen elsewhere (such as a direct VM SSH
+    # endpoint).
     # On macOS the SSH Service ACL (pam_sacl) rejects non-admin accounts such
     # as nix-builder unless they are allowed in com.apple.access_ssh. Consumers
     # must set services.openssh.allowUsers (keeping their own admin user) or
     # otherwise add nix-builder to that group.
     linuxBuilder = {
-      enable = lib.mkEnableOption "advertising this host as a Linux builder through its Nix daemon";
+      enable = lib.mkEnableOption "advertising this host as a Linux builder";
+
+      hostName = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = ''
+          Host name clients use to reach the Linux builder endpoint. Defaults
+          to `builder.hostName` when unset.
+        '';
+      };
+
+      port = lib.mkOption {
+        type = lib.types.nullOr lib.types.port;
+        default = null;
+        description = ''
+          SSH port clients use to reach the Linux builder endpoint. Defaults
+          to `builder.port` when unset.
+        '';
+      };
+
+      sshUser = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = ''
+          SSH user clients use to reach the Linux builder endpoint. Defaults
+          to `builder.sshUser` when unset.
+        '';
+      };
+
+      publicHostKey = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = ''
+          Base64-encoded SSH host public key of the Linux builder endpoint.
+          Defaults to `builder.publicHostKey` when unset.
+        '';
+      };
 
       systems = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ "aarch64-linux" ];
-        description = "Systems advertised for this host's external Linux builder.";
+        description = "Systems advertised for this host's Linux builder.";
       };
 
       maxJobs = lib.mkOption {
@@ -213,7 +269,7 @@ in
         ]
         ++ lib.optionals (cfg.linuxBuilder.enable && cfg.builder.hostName != null) [
           (
-            transport
+            linuxTransport
             // {
               inherit (cfg.linuxBuilder)
                 systems

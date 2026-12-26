@@ -102,12 +102,14 @@ non-central declaration model: builder hosts declare their own role and
   `benchmark big-parallel kvm nixos-test` only if `/dev/kvm` exists; Darwin
   hosts use `apple-virt benchmark big-parallel nixos-test`. Keep client entries
   aligned with the builder's actual capabilities.
-- `my.darwin.buildMachine.linuxBuilder` only advertises the host's Nix daemon
-  as a remote builder for additional systems (normally `aarch64-linux`). It
-  must not hardcode a VM backend: consumers configure the Linux backend on the
-  host, for example via `input-output-hk/nix-linux-builder` and Nix's
-  `external-builders` feature. The remote client's build entry points at the
-  host's sshd (`nix-builder`), not at any nested VM SSH endpoint.
+- `my.darwin.buildMachine.linuxBuilder` advertises a Linux builder backend for
+  additional systems (normally `aarch64-linux`) and must not hardcode a VM
+  backend: consumers configure the backend on the host, for example via
+  `input-output-hk/nix-linux-builder` and Nix's `external-builders` feature or
+  a dedicated builder VM. By default the client build entry points at the
+  host's sshd (`builder.sshUser`); the optional `hostName`, `port`, `sshUser`,
+  and `publicHostKey` fields override the transport for a separate endpoint
+  (such as a VM SSH port) without changing `builder`.
 - Set `nix.settings.builders-use-substitutes = true` on clients and keep the
   builder ssh key and host key check enabled. The Darwin `nix-builder` user
   needs an explicit `uid`, a real shell (for example `/bin/zsh` so Nix's PATH
