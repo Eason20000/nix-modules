@@ -118,7 +118,12 @@ non-central declaration model: builder hosts declare their own role and
   `openssh.authorizedKeys.keys`, and must be listed in `users.knownUsers`:
   nix-darwin's user creation script skips users not in `knownUsers` (and is
   not generated at all when the list is empty), so omitting it leaves the
-  account uncreated and remote SSH fails with no obvious config error.
+  account uncreated and remote SSH fails with no obvious config error. The
+  hidden `nix-builder` user is also not in the Administrators group, so macOS'
+  SSH Service ACL (`com.apple.access_ssh` via `pam_sacl`) rejects it with
+  `fatal: Access denied for user nix-builder by PAM account configuration
+  [preauth]`. Consumers must allow it via `services.openssh.allowUsers` (keep
+  their own admin user in the list) or by adding it to `com.apple.access_ssh`.
 
 ## Interactive shell
 

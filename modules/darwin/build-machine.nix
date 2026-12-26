@@ -135,6 +135,10 @@ in
       };
     };
 
+    # Darwin's SSH Service ACL (pam_sacl) rejects non-admin accounts such as
+    # nix-builder unless they are allowed in com.apple.access_ssh. Consumers
+    # must set services.openssh.allowUsers (keeping their own admin user) or
+    # otherwise add nix-builder to that group.
     linuxBuilder = {
       enable = lib.mkEnableOption "an on-demand aarch64-linux builder VM via vzvm";
 
