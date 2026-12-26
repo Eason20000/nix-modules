@@ -18,7 +18,8 @@ in
     };
     user = lib.mkOption {
       type = lib.types.str;
-      default = "";
+      default = if (config.system.primaryUser or null) != null then config.system.primaryUser else "";
+      description = "Homebrew/nix-homebrew user; defaults to system.primaryUser when set.";
     };
   };
 

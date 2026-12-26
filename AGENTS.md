@@ -37,7 +37,10 @@ counterpart of `tailnet.nix`:
 - No domains, addresses, usernames, ports, or private tag values are hardcoded.
   The consumer supplies `loginServer`, `authKeyFile`, the ACME provider, and the
   policy file. Nodes register untagged and are owned by the preauth key's user;
-  do not require tags on preauth keys.
+  do not require tags on preauth keys. Both tailnet modules and
+  `my.nixos.impermanence` stay opt-in (`enable = false` by default).
+  `my.darwin.homebrew.user` defaults to `system.primaryUser` when set; keep that
+  fallback so Darwin hosts do not repeat the same username.
 - `tailnet.nix` requires an auth key; do not add an interactive-login fallback
   for declarative hosts, and do not pass `--advertise-tags`. It passes
   `--reset` so a stale flag cannot block registration, and passes

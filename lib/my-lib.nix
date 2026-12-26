@@ -30,13 +30,13 @@ rec {
   #
   # Examples:
   #
-  #   # Find the host that owns the public name
+  #   # Find the first tailnet-enabled host
   #   queryHosts inputs {
-  #     pred  = h: h.config.my.nixos.base.publicHost or null != null;
-  #     map   = _: h: h.config.my.nixos.base.publicHost;
+  #     pred  = h: h.config.my.nixos.tailnet.enable or false;
+  #     map   = _: h: h.config.networking.hostName;
   #     first = true;
   #   }
-  #   # => "example.com" | null
+  #   # => "example" | null
   #
   #   # Collect the LAN addresses of all hosts with a static address
   #   queryHosts inputs {

@@ -17,10 +17,6 @@ in
       type = lib.types.str;
       default = "";
     };
-    publicHost = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-    };
   };
 
   config = {
