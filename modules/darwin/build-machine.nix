@@ -135,23 +135,26 @@ in
       };
     };
 
-    # Darwin's SSH Service ACL (pam_sacl) rejects non-admin accounts such as
-    # nix-builder unless they are allowed in com.apple.access_ssh. Consumers
+    # Advertise an additional system served by a Linux builder backend on this
+    # host (for example input-output-hk/nix-linux-builder's external-builders
+    # integration). The consumer configures that backend separately.
+    # On macOS the SSH Service ACL (pam_sacl) rejects non-admin accounts such
+    # as nix-builder unless they are allowed in com.apple.access_ssh. Consumers
     # must set services.openssh.allowUsers (keeping their own admin user) or
     # otherwise add nix-builder to that group.
     linuxBuilder = {
-      enable = lib.mkEnableOption "an on-demand aarch64-linux builder VM via vzvm";
+      enable = lib.mkEnableOption "advertising this host as a Linux builder through its Nix daemon";
 
       systems = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ "aarch64-linux" ];
-        description = "Systems the VM advertises to clients.";
+        description = "Systems advertised for this host's external Linux builder.";
       };
 
       maxJobs = lib.mkOption {
         type = lib.types.ints.positive;
         default = 4;
-        description = "Maximum number of concurrent build jobs the VM advertises.";
+        description = "Maximum number of concurrent build jobs advertised to clients.";
       };
 
       speedFactor = lib.mkOption {
@@ -164,67 +167,21 @@ in
         type = lib.types.listOf lib.types.str;
         default = [ ];
         description = ''
-          System features the VM really supports. Do not advertise kvm unless
-          nestedVirtualization is enabled and /dev/kvm works in the guest.
+          System features the external Linux builder really supports. Do not
+          advertise features that are not implemented by the backend.
         '';
       };
 
       mandatoryFeatures = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ ];
-        description = "Features a derivation must require for this VM to be selected.";
+        description = "Features a derivation must require for this builder to be selected.";
       };
 
       protocol = lib.mkOption {
         type = lib.types.str;
         default = "ssh-ng";
         description = "Nix remote store protocol.";
-      };
-
-      cores = lib.mkOption {
-        type = lib.types.ints.positive;
-        default = 1;
-        description = "Guest vCPU count.";
-      };
-
-      memorySize = lib.mkOption {
-        type = lib.types.ints.positive;
-        default = 3072;
-        description = "Guest memory in MiB.";
-      };
-
-      diskSize = lib.mkOption {
-        type = lib.types.ints.positive;
-        default = 20480;
-        description = "Guest writable data disk in MiB.";
-      };
-
-      idleTimeout = lib.mkOption {
-        type = lib.types.nullOr (lib.types.ints.between 1 (7 * 24 * 60 * 60));
-        default = 600;
-        description = ''
-          Seconds without an open forwarded connection before the guest is
-          powered off and its memory returned. `null` keeps it running while
-          vzvm runs.
-        '';
-      };
-
-      ephemeral = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = ''
-          Wipe the guest data disk when the launchd service starts. This does
-          not control idle memory reclamation.
-        '';
-      };
-
-      nestedVirtualization = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = ''
-          Boot the guest at EL2 so it gets /dev/kvm. Requires macOS 15+ and
-          M3 or newer; only advertise kvm/nixos-test when this is enabled.
-        '';
       };
     };
 
@@ -307,30 +264,9 @@ in
     })
 
     (lib.mkIf cfg.linuxBuilder.enable {
-      nix.linux-builder = {
-        enable = true;
-        package = pkgs.darwin.linux-builder-vz;
-        inherit (cfg.linuxBuilder)
-          systems
-          maxJobs
-          speedFactor
-          supportedFeatures
-          mandatoryFeatures
-          protocol
-          ephemeral
-          ;
-
-        config = {
-          virtualisation.cores = cfg.linuxBuilder.cores;
-          virtualisation.darwin-builder.memorySize = cfg.linuxBuilder.memorySize;
-          virtualisation.darwin-builder.diskSize = cfg.linuxBuilder.diskSize;
-          virtualisation.vz.idleTimeout = cfg.linuxBuilder.idleTimeout;
-          # The guest only builds aarch64-linux; Rosetta is not installed and
-          # the VM refuses to boot while Rosetta is enabled.
-          virtualisation.vz.rosetta.enable = false;
-          virtualisation.vz.nestedVirtualization = cfg.linuxBuilder.nestedVirtualization;
-        };
-      };
+      # The Linux build backend is installed and configured by the consumer
+      # (for example via input-output-hk/nix-linux-builder); this module only
+      # exposes the host's Nix daemon as an aarch64-linux remote builder.
     })
 
     (lib.mkIf cfg.enable {

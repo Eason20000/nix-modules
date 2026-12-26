@@ -98,19 +98,16 @@ non-central declaration model: builder hosts declare their own role and
   `builder.enable` is the host role and stays opt-in. Keep assertions for
   missing `hostName`, `publicHostKey`, `authorizedKeys`, `uid` (Darwin), and
   `sshKeyFile` when machines are discovered.
-- Do not advertise features that do not exist: nix-darwin's linux-builder
-  defaults include `kvm`, but the vzvm wrapper disables Rosetta and defaults
-  `nestedVirtualization = false`. A real Linux host may advertise
+- Do not advertise features that do not exist: a real Linux host may advertise
   `benchmark big-parallel kvm nixos-test` only if `/dev/kvm` exists; Darwin
   hosts use `apple-virt benchmark big-parallel nixos-test`. Keep client entries
-  aligned with the builder's actual `nix show-config system-features`.
-- `my.darwin.buildMachine.linuxBuilder` wraps `nix.linux-builder` with
-  `pkgs.darwin.linux-builder-vz`. Always pass `rosetta.enable = false` (the
-  VM refuses to boot without installed Rosetta otherwise), map memory/disk via
-  `virtualisation.darwin-builder.memorySize`/`diskSize`, cores via
-  `virtualisation.cores`, and idle shutdown via
-  `virtualisation.vz.idleTimeout`. `ephemeral` only wipes the data disk on
-  launchd service start; it is not the idle-memory mechanism.
+  aligned with the builder's actual capabilities.
+- `my.darwin.buildMachine.linuxBuilder` only advertises the host's Nix daemon
+  as a remote builder for additional systems (normally `aarch64-linux`). It
+  must not hardcode a VM backend: consumers configure the Linux backend on the
+  host, for example via `input-output-hk/nix-linux-builder` and Nix's
+  `external-builders` feature. The remote client's build entry points at the
+  host's sshd (`nix-builder`), not at any nested VM SSH endpoint.
 - Set `nix.settings.builders-use-substitutes = true` on clients and keep the
   builder ssh key and host key check enabled. The Darwin `nix-builder` user
   needs an explicit `uid`, a real shell (for example `/bin/zsh` so Nix's PATH
