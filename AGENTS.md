@@ -74,7 +74,7 @@ counterpart of `tailnet.nix`:
 - `my.lib.mkHeadscalePolicy` must always emit `grants` (empty means deny all;
   omitted means allow all). Keep that distinction when changing the helper.
 
-The desktop public firewall surface is sshd and mDNS. Keep it that way when
+The graphical public firewall surface is sshd and mDNS. Keep it that way when
 adding desktop services.
 
 ## Build machines
@@ -221,61 +221,99 @@ directive, `mdmon` crashes and NixOS warns.
 
 ## Display configuration
 
-`my.nixos.desktop.enable` is the shared desktop base: CUPS printing, Avahi with
-nss-mdns, PipeWire, fonts, ibus/rime, Bluetooth, ratbagd, flatpak, rtkit, the
-boot console settings, and GDM. GDM follows the base unconditionally: its
-greeter is gnome-shell/Mutter based and reads the system `monitors.xml` and
-`programs.dconf.profiles.gdm`, so the greeter-side configuration stays on
-regardless of the session.
+`my.nixos.graphical.enable` is the shared graphical base: Avahi with nss-mdns,
+PipeWire, fonts (Adwaita/Noto CJK defaults), ibus/Rime, Bluetooth, rtkit,
+`programs.dconf`, and `file-roller`. The public surface is two orthogonal
+options plus host data: `type = "gnome" | "denial" | "phosh"` (session or
+compositor only), `form = "desktop" | "mobile"` (fixed system preset only),
+and `monitorLayout`. There are deliberately no `apps`, `flatpak.enable`,
+`printing.enable`, `ratbagd.enable`, or `boot.enable` switches, and no legacy
+`my.nixos.desktop` alias.
 
-The session is selected by `my.nixos.desktop.type`, an enum with exactly one
-value: `"gnome"` or `"denial"`. The GNOME session block
-(`desktopManager.gnome`, `environment.gnome.excludePackages`, and the
-`gnome-software` `mkForce false`) is gated on `type == "gnome"`; `"denial"`
-sets `programs.denial.enable` from the Denial flake input (wired through
-`nixosModules.default`; its `nixpkgs` stays pinned because its Flutter helper
-does not support the unstable Flutter module API, while `nixpkgsUnstable`
-follows the host `nixpkgs`; the compositor and shell still use the host
-package set via the module overlay). The home-manager `desktop/gnome` bundle (extensions,
-dconf, theme) follows the same gate via `osConfig`. Keep session-specific
-settings inside that gate, greeter/base settings outside it.
+`form` derives the shell-independent preset in `default.nix`:
+`desktop` enables GDM, CUPS + drivers + `/var/lib/cups` persistence, Flatpak,
+ratbagd, `resources`, the gdm dconf profile, and the desktop boot defaults
+(quiet/Plymouth/loader timeout). `mobile` leaves those at upstream defaults
+(off) and writes no `boot.*` keys, so touch hosts own their boot, DTB and
+unl0kr configuration completely. `form` is not a chassis classification: SP4
+is a tablet on `denial` + `desktop`; PAGANI is `phosh` + `mobile`.
+
+`type` owns session-specific behaviour:
+
+- `"gnome"` enables `desktopManager.gnome`, excludes `gnome-tour`, and forces
+  `gnome-software` off. Upstream `core-apps` stays on by default.
+- `"denial"` enables `programs.denial` (Denial's pinned `nixpkgs` is only for
+  its Flutter helper; the overlay aligns the compositor/shell with the host).
+  `desktop` uses GDM's session menu. `mobile` writes
+  `DENIAL_SHELL_PROFILE=mobile` to `/etc/denial/session.conf` and starts
+  greetd `initial_session` with `denial-session --start-locked` as
+  `primaryUser`, adding `input/render/video/audio` groups. Denial mobile is a
+  runtime profile of the same session, not a new `type`; the Denial flake
+  currently exposes only `x86_64-linux`.
+- `"phosh"` enables `desktopManager.phosh` (user/group default to
+  `primaryUser` via `mkDefault`), explicitly enables `core-apps` (the Phosh
+  module itself only enables core-shell/core-os-services), suppresses the
+  direct `systemd.services.phosh.wantedBy`, disables `gnome-initial-setup`,
+  `gnome-remote-desktop`, `gnome-user-share`, and `rygel`, and excludes
+  `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. `mobile` adds
+  greetd/phrog with `stevia` as the greeter OSK (matching the session keyboard),
+  installs `phosh-mobile-settings`, and adds the session user to
+  `input/render/video/audio`. `desktop` uses GDM's session menu and documents
+  Phoc's default XWayland-off as a known limitation.
+
+Assertions reject `gnome` + `mobile`, `monitorLayout != null` + `mobile`, and
+`mobile` with an empty `primaryUser`. `monitorLayout` remains
+Mutter/GDM-specific; never persist `~/.config/monitors.xml` with impermanence
+(rename onto bind mount fails with EBUSY). Phosh outputs use `phocConfig`.
+
+The home-manager `desktop` hierarchy is renamed to
+`modules/home/nixos/graphical/` and gated by
+`my.lib.on osConfig "graphical"`. Shared modules (`common`, `settings`,
+`theme`, `ghostty`, `ime`) provide dconf/theme/Ghostty/Rime and persist
+`.config/dconf`, `.local/share/keyrings`, and `.config/ibus/rime`. `gnome/`
+keeps GNOME Shell extensions and Mutter/Shell dconf. `workstation.nix` (with
+OBS merged in) and `flatpak.nix` are imported only for `desktop` form;
+workstation's x86-only packages are guarded by `stdenv.hostPlatform.isx86_64`,
+so an aarch64 desktop form still evaluates without x86-only apps. `phosh.nix`
+only persists Epiphany/Evolution data (apps come from core-apps);
+`denial.nix` persists `.config/denial` and `.local/state/denial` for mobile.
+Do not reintroduce a curated phone app list. GNOME Remote Desktop stays
+unmanaged; Phosh explicitly disables its dormant service set.
 
 GNOME Remote Desktop is not managed here. Current nixpkgs enables the
 `gnome-remote-desktop` package and links its units through
 `services.gnome.core-os-services` whenever the GNOME desktop manager is on;
 with no declarative `grd.conf` and no `graphical.target` want the daemon stays
-dormant and no RDP listener exists. Do not re-add the pin or the service
-wiring without a product decision.
+dormant and no RDP listener exists. Do not re-add the pin or the service wiring
+without a product decision.
 
-`my.nixos.desktop.monitorLayout` installs the consumer's `monitors.xml` as
-`/etc/xdg/monitors.xml`; the file is Mutter-specific and is read by both the
-GDM greeter and the GNOME session. Keep the layout path in the consumer: it is
-host-specific and contains monitor serial numbers.
+## Darwin graphical
 
-Never route this through `my.home.impermanence.extraFiles`. Mutter saves
-`~/.config/monitors.xml` with `G_FILE_CREATE_REPLACE_DESTINATION`, so the write
-is a `rename()` onto the target. That fails with `EBUSY` on an impermanence bind
-mount, and replaces an impermanence symlink with a regular file in the ephemeral
-root. `/etc/xdg/monitors.xml` is read-only from Mutter's point of view and
-therefore safe.
+`my.darwin.desktop` is renamed to `my.darwin.graphical` with no new options or
+preset axes (Aqua is the platform). `systemDefaults.enable` still defaults to
+`graphical.enable`, `headless.enable` defaults to `!graphical.enable`, and
+Homebrew casks stay gated by `graphical.enable`. Home-manager Darwin mirrors
+the option name through `my.lib.darwinOn osConfig "graphical"` in
+`home/darwin/default.nix` and `wallpaper.nix`; `desktop-packages.nix` becomes
+`graphical-packages.nix`. Cross-platform consumers such as OpenCode use
+`"graphical"` on both platforms; NixOS additionally checks
+`form == "desktop"` for workstation/desktop-package inclusion. Do not add
+`type`/`form` to Darwin.
 
-## Desktop printing
+## Graphical printing
 
-`my.nixos.desktop` enables CUPS and `services.avahi.nssmdns4`. The base turns
-`services.avahi` on itself (the GNOME desktop module also enables it, but the
-base must not depend on a session being present), and nss-mdns is what makes
-`*.local` resolve through `getaddrinfo()`; without it CUPS refuses to add a
-DNS-SD printer with `Unable to connect to <name>.local:631: Name or service not
-known`. Enable only `nssmdns4`: mDNS printers rarely publish AAAA records, and
-an IPv6 minimal module can hand out a stale link-local address.
-
-Queues are not declarative. `cupsd` writes `/var/lib/cups/printers.conf` and
-`/var/lib/cups/ppd`, so the module adds `/var/lib/cups` to
-`my.nixos.impermanence.extraDirectories`; on a tmpfs root every queue
-otherwise disappears at reboot. `/var/cache/cups` is regenerated by `cupsd`
-and stays out of the persist list. `services.printing.browsed` follows
-`services.avahi.enable`, but its `CreateIPPPrinterQueues` default remains `No`
-so discovery never creates or deletes queues.
+With `form = "desktop"`, the base enables CUPS with the driver packages and
+adds `/var/lib/cups` to `my.nixos.impermanence.extraDirectories`, keeping
+queues (`printers.conf`) and PPDs across a tmpfs reboot; `/var/cache/cups` is
+rebuilt by `cupsd` and is not persisted. `form = "mobile"` leaves CUPS and its
+drivers off. The base always enables Avahi with `nssmdns4 = true`, because the
+public firewall surface stays sshd plus mDNS. Only nss-mdns4 is enabled: mDNS
+printers rarely publish AAAA records, and an IPv6 minimal module can hand out
+a stale link-local address. Without it, `getaddrinfo()` cannot resolve
+`*.local`, so CUPS rejects DNS-SD printers with `Unable to connect to
+<name>.local:631: Name or service not known`. `services.printing.browsed` is
+only configured when printing is enabled (so mobile has no stray cups-browsed),
+and its `CreateIPPPrinterQueues` default stays `No`.
 
 ## kmscon console
 
@@ -296,7 +334,7 @@ against fontconfig's sorted set (`find_fallback()` in
 `src/font/font_freetype.c`), so CJK text and Nerd Font icons need no fallback
 list. The module installs `nerd-fonts.adwaita-mono` and
 `noto-fonts-cjk-sans`; nixpkgs also force-installs `hack-font` as a monospace
-fallback on top. Do not rely on `my.nixos.desktop` for the CJK font: headless
+fallback on top. Do not rely on `my.nixos.graphical` for the CJK font: headless
 kmscon hosts do not enable the desktop module, and would render CJK as boxes.
 
 `hwaccel` is `lib.mkDefault config.hardware.graphics.enable`, which matches the

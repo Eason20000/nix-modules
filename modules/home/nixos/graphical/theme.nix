@@ -38,5 +38,4 @@
   xdg.configFile."Kvantum/libadwaita-kde-dark-orange" = {
     source = "${pkgs.libadwaita-kde-kvantum}/share/Kvantum/libadwaita-kde-dark-orange";
   };
-
 }

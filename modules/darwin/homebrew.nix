@@ -41,7 +41,7 @@ in
       homebrew.onActivation.cleanup = "zap";
     })
 
-    (lib.mkIf (cfg.enable && config.my.darwin.desktop.enable) {
+    (lib.mkIf (cfg.enable && config.my.darwin.graphical.enable) {
       homebrew.casks = [
         "blackhole-2ch"
         "neteasemusic"

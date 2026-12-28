@@ -37,5 +37,4 @@
     font-size = 11
     theme = adwaita
   '';
-
 }

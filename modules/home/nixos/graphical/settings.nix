@@ -1,27 +1,11 @@
 { lib, pkgs, ... }:
 
 let
-  wallpaper = import ../../../wallpaper.nix { inherit pkgs; };
+  wallpaper = import ../../wallpaper.nix { inherit pkgs; };
 
 in
 {
-  imports = [
-    ./extensions.nix
-    ./ghostty.nix
-    ./theme.nix
-  ];
-
-  programs.gnome-shell.enable = true;
-
-  home.packages = with pkgs; [
-    piper
-    amberol
-    kooha
-    gnome-sound-recorder
-  ];
-
   dconf.settings = {
-
     "org/gnome/desktop/a11y".always-show-universal-access-status = true;
 
     "org/gnome/desktop/background" = {
@@ -41,6 +25,7 @@ in
           "rime"
         ])
       ];
+      xkb-options = [ "caps:ctrl_shifted_capslock" ];
     };
 
     "org/gnome/desktop/media-handling" = {
@@ -60,10 +45,6 @@ in
       speed = 0.6;
     };
 
-    "org/gnome/desktop/input-sources".xkb-options = [
-      "caps:ctrl_shifted_capslock"
-    ];
-
     "org/gnome/desktop/interface" = {
       show-battery-percentage = true;
       accent-color = "orange";
@@ -80,16 +61,6 @@ in
       titlebar-font = "Sans Bold 11";
     };
 
-    "org/gnome/mutter" = {
-      experimental-features = [
-        "scale-monitor-framebuffer"
-        "kms-modifiers"
-        "variable-refresh-rate"
-        "xwayland-native-scaling"
-      ];
-      workspaces-only-on-primary = false;
-    };
-
     "org/gnome/settings-daemon/plugins/color" = {
       night-light-enabled = true;
       night-light-schedule-automatic = true;
@@ -97,10 +68,6 @@ in
     };
 
     "org/gnome/settings-daemon/plugins/housekeeping".donation-reminder-enabled = false;
-
-    "org/gnome/shell/app-switcher".current-workspace-only = true;
-
-    "org/gnome/shell".always-show-log-out = true;
 
     "org/gnome/system/location".enabled = true;
 
@@ -131,7 +98,5 @@ in
     };
 
     "org/gnome/file-roller/ui".view-sidebar = true;
-
   };
-
 }

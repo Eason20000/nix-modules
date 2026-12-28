@@ -3,8 +3,7 @@
 {
   imports = [ ./system-defaults.nix ];
 
-  options.my.darwin.desktop = {
+  options.my.darwin.graphical = {
     enable = lib.mkEnableOption "";
   };
-
 }

@@ -6,7 +6,7 @@
     ./home-manager.nix
     ./bash.nix
     ./homebrew.nix
-    ./desktop
+    ./graphical
     ./ssh.nix
     ./headless.nix
     ./tailnet.nix

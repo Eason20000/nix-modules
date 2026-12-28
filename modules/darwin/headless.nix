@@ -7,7 +7,7 @@ in
 {
   options.my.darwin.headless = {
     enable = lib.mkEnableOption "" // {
-      default = !config.my.darwin.desktop.enable;
+      default = !config.my.darwin.graphical.enable;
     };
   };
 

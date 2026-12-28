@@ -4,7 +4,7 @@
   imports = [
     ./base.nix
     ./data.nix
-    ./desktop.nix
+    ./graphical
     ./headscale.nix
     ./impermanence.nix
     ./kmscon.nix

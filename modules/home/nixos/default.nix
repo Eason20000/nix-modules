@@ -13,5 +13,5 @@
     ./xdg.nix
     ./ssh.nix
   ]
-  ++ lib.optionals (my.lib.on osConfig "desktop") [ ./desktop ];
+  ++ lib.optionals (my.lib.on osConfig "graphical") [ ./graphical ];
 }

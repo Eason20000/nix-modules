@@ -25,7 +25,7 @@ in
   config = lib.mkIf cfg.enable {
     # kmscon 10 falls back per glyph through fontconfig, but only to fonts
     # that are installed. Desktop hosts get the CJK font from
-    # my.nixos.desktop; kmscon hosts without a desktop need it here, otherwise
+    # my.nixos.graphical; kmscon hosts without a desktop need it here, otherwise
     # CJK text on the console renders as boxes.
     fonts.packages = [
       pkgs.nerd-fonts.adwaita-mono

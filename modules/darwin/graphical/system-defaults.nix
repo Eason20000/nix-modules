@@ -1,13 +1,13 @@
 { config, lib, ... }:
 
 let
-  cfg = config.my.darwin.desktop.systemDefaults;
+  cfg = config.my.darwin.graphical.systemDefaults;
 
 in
 {
-  options.my.darwin.desktop.systemDefaults = {
+  options.my.darwin.graphical.systemDefaults = {
     enable = lib.mkEnableOption "" // {
-      default = config.my.darwin.desktop.enable;
+      default = config.my.darwin.graphical.enable;
     };
   };
 

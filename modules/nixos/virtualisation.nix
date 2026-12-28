@@ -22,9 +22,12 @@ in
 
     })
 
-    (lib.mkIf (cfg.enable && config.my.nixos.desktop.enable) {
-      programs.virt-manager.enable = true;
-    })
+    (lib.mkIf
+      (cfg.enable && config.my.nixos.graphical.enable && config.my.nixos.graphical.form == "desktop")
+      {
+        programs.virt-manager.enable = true;
+      }
+    )
   ];
 
 }
