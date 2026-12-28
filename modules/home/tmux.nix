@@ -3,6 +3,7 @@
 {
   programs.tmux = {
     enable = true;
+    terminal = "tmux-direct";
     prefix = "C-t";
     mouse = true;
     clock24 = true;

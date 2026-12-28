@@ -149,8 +149,10 @@ already provide them.
 
 ## System status
 
-`pkgs/system-status` feeds tmux' `status-right` (set in `modules/home/tmux.nix`,
-so NixOS and Darwin share it). It is one-shot by design: tmux forks it on every
+`modules/home/tmux.nix` sets `terminal = "tmux-direct"` so panes get 24-bit
+direct-color terminfo instead of Home Manager's legacy `screen` default; open a
+new tmux server/pane after changing it. `pkgs/system-status` feeds tmux'
+`status-right` (set in `modules/home/tmux.nix`, so NixOS and Darwin share it). It is one-shot by design: tmux forks it on every
 refresh. CPU and network come from `libstatgrab`'s `statgrab -n`, which reports
 the same keys on Linux and Darwin — do not add `uname` branches or call system
 tools such as `top`/`vm_stat`/`netstat`. Memory is the one exception: Linux
