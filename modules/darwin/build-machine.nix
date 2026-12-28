@@ -13,6 +13,14 @@ let
   builderActive = cfg.builder.enable || cfg.linuxBuilder.enable;
   discoveredMachines = my.lib.queryBuildMachines inputs { exclude = config.networking.hostName; };
 
+  # Nix always prefers remote builders over local builds (and a localhost
+  # remote-builder entry deadlocks on the output lock). A native Darwin
+  # builder therefore excludes remote builders that support the local system;
+  # builders for other systems (including the local Linux VM) remain.
+  remoteMachines = lib.filter (
+    m: !(cfg.builder.enable && builtins.elem pkgs.stdenv.hostPlatform.system m.systems)
+  ) discoveredMachines;
+
   transport = {
     hostName = "${cfg.builder.hostName}:${toString cfg.builder.port}";
     inherit (cfg.builder) sshUser publicHostKey;
@@ -328,14 +336,14 @@ in
     (lib.mkIf cfg.enable {
       assertions = [
         {
-          assertion = discoveredMachines == [ ] || cfg.sshKeyFile != null;
+          assertion = remoteMachines == [ ] || cfg.sshKeyFile != null;
           message = "my.darwin.buildMachine.sshKeyFile must be set when remote builders are discovered.";
         }
       ];
 
-      nix.distributedBuilds = discoveredMachines != [ ];
-      nix.buildMachines = lib.map toBuildMachine discoveredMachines;
-      nix.settings = lib.optionalAttrs (discoveredMachines != [ ]) {
+      nix.distributedBuilds = remoteMachines != [ ];
+      nix.buildMachines = lib.map toBuildMachine remoteMachines;
+      nix.settings = lib.optionalAttrs (remoteMachines != [ ]) {
         builders-use-substitutes = true;
       };
     })

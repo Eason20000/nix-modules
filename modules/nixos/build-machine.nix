@@ -15,6 +15,14 @@ let
   # forced when the client side is enabled.
   discoveredMachines = my.lib.queryBuildMachines inputs { exclude = config.networking.hostName; };
 
+  # Nix always prefers remote builders over local builds (and a localhost
+  # remote-builder entry deadlocks on the output lock). Builder hosts
+  # therefore keep their own system local by excluding remote builders that
+  # support that system; builders for other systems remain available.
+  remoteMachines = lib.filter (
+    m: !(cfg.builder.enable && builtins.elem pkgs.stdenv.hostPlatform.system m.systems)
+  ) discoveredMachines;
+
   toBuildMachine =
     m:
     {
@@ -181,14 +189,14 @@ in
     (lib.mkIf cfg.enable {
       assertions = [
         {
-          assertion = discoveredMachines == [ ] || cfg.sshKeyFile != null;
+          assertion = remoteMachines == [ ] || cfg.sshKeyFile != null;
           message = "my.nixos.buildMachine.sshKeyFile must be set when remote builders are discovered.";
         }
       ];
 
-      nix.distributedBuilds = discoveredMachines != [ ];
-      nix.buildMachines = lib.map toBuildMachine discoveredMachines;
-      nix.settings = lib.optionalAttrs (discoveredMachines != [ ]) {
+      nix.distributedBuilds = remoteMachines != [ ];
+      nix.buildMachines = lib.map toBuildMachine remoteMachines;
+      nix.settings = lib.optionalAttrs (remoteMachines != [ ]) {
         builders-use-substitutes = true;
       };
     })

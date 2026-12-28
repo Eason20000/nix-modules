@@ -97,7 +97,21 @@ non-central declaration model: builder hosts declare their own role and
   switches and default to true; hosts opt out with `enable = false`.
   `builder.enable` is the host role and stays opt-in. Keep assertions for
   missing `hostName`, `publicHostKey`, `authorizedKeys`, `uid` (Darwin), and
-  `sshKeyFile` when machines are discovered.
+  `sshKeyFile` when remote machines are discovered.
+- A host with `builder.enable` must filter discovered remote builders whose
+  `systems` contain its own host platform out of its own `nix.buildMachines`;
+  this keeps builder-host local-system builds local. Do not implement this by
+  adding `localhost`/`local` as a remote builder: Nix always prefers remote
+  builders and has no local speed-factor setting, and a localhost fakeSSH
+  builder deadlocks on the output lock (NixOS/nix#2029; local-speed-factor is
+  still an open request #2457). Non-builder clients keep all discovered
+  builders so clients still distribute. Remote builders for other systems
+  remain on builder hosts, and Darwin's `linuxBuilder` stays advertised metadata
+  for the consumer's local Linux backend entry.
+- Builder hosts should set an explicit integer `nix.settings.max-jobs` and
+  advertise matching `builder.maxJobs` where appropriate; do not rely on
+  `"auto"` when documenting local concurrency, though no localhost entry is
+  synthesized.
 - Do not advertise features that do not exist: a real Linux host may advertise
   `benchmark big-parallel kvm nixos-test` only if `/dev/kvm` exists; Darwin
   hosts use `apple-virt benchmark big-parallel nixos-test`. Keep client entries

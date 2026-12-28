@@ -94,11 +94,26 @@ central host list and no hardcoded tailnet domain.
 - Client discovery is enabled by default; set
   `my.nixos.buildMachine.enable = false` or
   `my.darwin.buildMachine.enable = false` to opt out, and supply `sshKeyFile`
-  when machines are discovered. `my.lib.queryBuildMachines`
+  when remote machines are discovered. `my.lib.queryBuildMachines`
   collects the normalized exports from both `nixosConfigurations` and
   `darwinConfigurations`, excluding the querying hostname; the module writes
   `nix.buildMachines`, enables `nix.distributedBuilds` when any machine is
   found, and sets `builders-use-substitutes = true`.
+- A host with `builder.enable` excludes discovered remote builders whose
+  `systems` contain its own host platform, so its own-system builds run
+  locally instead of being sent to a remote peer. Builders for other systems
+  stay configured (for example an x86 builder still sends aarch64 builds to
+  MM24), and non-builder clients keep every discovered builder. This is
+  deliberate: Nix always prefers remote builders over local builds and has no
+  local speed-factor setting; adding a localhost/local entry as a remote
+  builder deadlocks on the output lock (NixOS/nix#2029). Consequently a
+  builder host's own-system builds do not overflow to another same-system
+  peer; give builder hosts an explicit integer `nix.settings.max-jobs` (and
+  align their advertised `maxJobs` if desired) so local concurrency is clear.
+- On Darwin the same filtering applies to the native `builder.enable` role.
+  `linuxBuilder` is advertised metadata for a consumer-configured Linux
+  backend; its local Nix entry (such as nix-darwin's `linux-builder`) remains
+  the consumer's responsibility.
 - `supportedFeatures` is client-side scheduling metadata and must match what
   the builder can actually do: R9P21-class Linux hosts can advertise
   `benchmark big-parallel kvm nixos-test`; Darwin hosts advertise
