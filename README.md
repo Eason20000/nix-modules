@@ -425,20 +425,23 @@ which fails with `EBUSY` on a bind mount. Phosh uses `phocConfig` for outputs.
 
 The home-manager bundle in `modules/home/nixos/graphical/` is selected from
 `osConfig.my.nixos.graphical`. Shared files (`alacritty`, `applications`,
-`common`, `settings`, `theme`, `ghostty`, `ime`) provide the common app set
+`common`, `settings`, `theme`, `ghostty`) provide the common app set
 (`alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`, `kooha`,
 `moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf defaults,
-GTK/Qt theme, Ghostty/Alacritty configs, Rime input, and persistence for
-`.config/dconf`, `.local/share/keyrings`, `.config/ibus/rime`, and
-`.local/share/stevia/rime`. Ghostty, Alacritty, and kmscon share the GNOME
+GTK/Qt theme, Ghostty/Alacritty configs, and persistence for `.config/dconf`
+and `.local/share/keyrings`. Ghostty, Alacritty, and kmscon share the GNOME
 Console (kgx) 51 dark palette (`#1c1c1f` background, `#ffffff` foreground,
 kgx 16-color palette, inverse cursor/selection).
-`flatpak.nix` is shared across forms/types. `gnome/` adds only GNOME Shell
-extensions and Mutter/Shell dconf. `workstation.nix` is imported only for
-`desktop` form for heavy creation/gaming/Windows packages (its x86-only pieces
-are filtered by host platform); `phosh.nix` only persists Epiphany/Evolution
-data; `denial.nix` persists `.config/denial` and `.local/state/denial` for the
-mobile form. GNOME Remote Desktop is not managed: nixpkgs ships the daemon
+`flatpak.nix` is shared across forms/types. `ibus-rime.nix` is imported only
+when `graphical.type != "phosh"`, matching the system-side IBus-Rime engine,
+and owns both the Rime config files and `.config/ibus/rime` persistence.
+`gnome/` adds only GNOME Shell extensions and Mutter/Shell dconf.
+`workstation.nix` is imported only for `desktop` form for heavy
+creation/gaming/Windows packages (its x86-only pieces are filtered by host
+platform); `phosh.nix` persists Epiphany/Evolution data plus Stevia's
+`.local/share/stevia/rime`; `denial.nix` persists `.config/denial` and
+`.local/state/denial` for the mobile form. GNOME Remote Desktop is not
+managed: nixpkgs ships the daemon
 dormantly without declarative config or a `graphical.target` want, so no RDP
 listener exists.
 

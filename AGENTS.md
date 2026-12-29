@@ -293,20 +293,23 @@ EBUSY). Phosh outputs use `phocConfig`.
 The home-manager `desktop` hierarchy is renamed to
 `modules/home/nixos/graphical/` and gated by
 `my.lib.on osConfig "graphical"`. Shared modules (`alacritty`, `applications`,
-`common`, `settings`, `theme`, `ghostty`, `ime`) provide the cross-form common
+`common`, `settings`, `theme`, `ghostty`) provide the cross-form common
 app set (`alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`, `kooha`,
 `moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf/theme/Ghostty/
-Alacritty/Rime and persist `.config/dconf`, `.local/share/keyrings`,
-`.config/ibus/rime`, and `.local/share/stevia/rime`. Ghostty, Alacritty, and
-kmscon share the GNOME Console (kgx) 51 dark palette (`#1c1c1f` background,
-`#ffffff` foreground, kgx 16-color palette, inverse cursor/selection).
-`flatpak.nix` is also shared across forms/types.
-`gnome/` keeps only GNOME Shell/extensions and Mutter/Shell dconf.
+Alacritty and persist `.config/dconf` and `.local/share/keyrings`. Ghostty,
+Alacritty, and kmscon share the GNOME Console (kgx) 51 dark palette (`#1c1c1f`
+background, `#ffffff` foreground, kgx 16-color palette, inverse cursor/
+selection). `flatpak.nix` is also shared across forms/types.
+`ibus-rime.nix` is imported only for `graphical.type != "phosh"`, matching the
+system-side IBus-Rime engine, and owns both the Rime config files and
+`.config/ibus/rime` persistence. Phosh has no IBus-Rime engine/config; its
+`phosh.nix` persists Epiphany/Evolution data plus Stevia's
+`.local/share/stevia/rime`. `gnome/` keeps only GNOME Shell/extensions and
+Mutter/Shell dconf.
 `workstation.nix` (with OBS merged in) stays desktop-only for heavy
 creation/gaming/Windows packages; its x86-only packages are guarded by
 `stdenv.hostPlatform.isx86_64`, so an aarch64 desktop form still evaluates
-without x86-only apps. `phosh.nix` only persists Epiphany/Evolution data (apps
-come from core-apps); `denial.nix` persists `.config/denial` and
+without x86-only apps. `denial.nix` persists `.config/denial` and
 `.local/state/denial` for mobile. Do not reintroduce a curated phone app list.
 GNOME Remote Desktop stays unmanaged; Phosh explicitly disables its dormant
 service set.
