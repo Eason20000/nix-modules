@@ -293,8 +293,8 @@ The home-manager `desktop` hierarchy is renamed to
 `modules/home/nixos/graphical/` and gated by
 `my.lib.on osConfig "graphical"`. Shared modules (`applications`, `common`,
 `settings`, `theme`, `ghostty`, `ime`) provide the cross-form common app set
-(`alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`, `kooha`,
-`moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf/theme/Ghostty/
+(`alacritty`, `alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`,
+`kooha`, `moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf/theme/Ghostty/
 Rime and persist `.config/dconf`, `.local/share/keyrings`, and
 `.config/ibus/rime`. `flatpak.nix` is also shared across forms/types.
 `gnome/` keeps only GNOME Shell/extensions and Mutter/Shell dconf.

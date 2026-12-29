@@ -425,8 +425,8 @@ which fails with `EBUSY` on a bind mount. Phosh uses `phocConfig` for outputs.
 The home-manager bundle in `modules/home/nixos/graphical/` is selected from
 `osConfig.my.nixos.graphical`. Shared files (`applications`, `common`,
 `settings`, `theme`, `ghostty`, `ime`) provide the common app set
-(`alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`, `kooha`,
-`moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf defaults,
+(`alacritty`, `alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`,
+`kooha`, `moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf defaults,
 GTK/Qt theme, Ghostty config, Rime input, and persistence for
 `.config/dconf`, `.local/share/keyrings`, and `.config/ibus/rime`.
 `flatpak.nix` is shared across forms/types. `gnome/` adds only GNOME Shell

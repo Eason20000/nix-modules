@@ -5,6 +5,7 @@
   # forms.  Keep desktop-only heavy bundles in workstation.nix and GNOME
   # Shell/extension packages in gnome/.
   home.packages = with pkgs; [
+    alacritty
     alsa-utils
     amberol
     firefox
