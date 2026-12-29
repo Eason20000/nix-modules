@@ -281,7 +281,10 @@ classification: SP4 is a tablet on `denial` + `desktop`; PAGANI is `phosh` +
   via `pkgs/stevia` (`stevia-rime` with `librime` and merged `rime-data` +
   `rime-ice` data), so no IBus-Rime engine is installed for this type. The
   module overlay maps `pkgs.stevia` to `stevia-rime` because nixpkgs' Phosh
-  module installs `pkgs.stevia` directly for the session OSK. Phosh is mobile
+  module installs `pkgs.stevia` directly for the session OSK. The completer
+  prewarms librime on a worker thread, logs under
+  `.local/share/stevia/rime/log`, bundles the `en_US` hunspell dictionary, and
+  uses `PosCompleter.set_selected_index` when available. Phosh is mobile
   only: `mobile` adds greetd/phrog with `stevia` as the greeter OSK (matching
   the session keyboard), installs `phosh-mobile-settings`, and adds the
   session user to `input/render/video/audio`.
@@ -298,7 +301,8 @@ The home-manager `desktop` hierarchy is renamed to
 `common`, `settings`, `theme`, `ghostty`) provide the cross-form common
 app set (`alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`, `kooha`,
 `moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf/theme/Ghostty/
-Alacritty and persist `.config/dconf` and `.local/share/keyrings`. Ghostty,
+Alacritty and persist `.local/share/keyrings` (`dconf` is deliberately not
+persisted). Ghostty,
 Alacritty, and kmscon share the GNOME Console (kgx) 51 dark palette (`#1c1c1f`
 background, `#ffffff` foreground, kgx 16-color palette, inverse cursor/
 selection). `flatpak.nix` is also shared across forms/types.

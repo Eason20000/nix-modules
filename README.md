@@ -412,7 +412,10 @@ Sessions:
   Stevia's built-in Rime completer for Chinese Pinyin (`('ibus','rime:cn')`)
   instead of the IBus-Rime engine (`pkgs/stevia` builds `stevia-rime` against
   `librime` with merged `rime-data` and `rime-ice` data). The module overlay
-  maps `pkgs.stevia` to `stevia-rime` for nixpkgs' Phosh session OSK unit.
+  maps `pkgs.stevia` to `stevia-rime` for nixpkgs' Phosh session OSK unit. The
+  completer prewarms librime on a worker thread, logs under
+  `.local/share/stevia/rime/log`, bundles the `en_US` hunspell dictionary, and
+  uses `PosCompleter.set_selected_index` when available.
   Phosh is mobile only: `mobile` adds greetd/phrog with Stevia as greeter OSK
   (matching the session keyboard), installs `phosh-mobile-settings`, and adds
   the user to `input/render/video/audio`.
@@ -430,8 +433,9 @@ The home-manager bundle in `modules/home/nixos/graphical/` is selected from
 `common`, `settings`, `theme`, `ghostty`) provide the common app set
 (`alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`, `kooha`,
 `moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf defaults,
-GTK/Qt theme, Ghostty/Alacritty configs, and persistence for `.config/dconf`
-and `.local/share/keyrings`. Ghostty, Alacritty, and kmscon share the GNOME
+GTK/Qt theme, Ghostty/Alacritty configs, and persistence for
+`.local/share/keyrings` (`dconf` is deliberately not persisted). Ghostty,
+Alacritty, and kmscon share the GNOME
 Console (kgx) 51 dark palette (`#1c1c1f` background, `#ffffff` foreground,
 kgx 16-color palette, inverse cursor/selection).
 `flatpak.nix` is shared across forms/types. `ibus-rime.nix` is imported only

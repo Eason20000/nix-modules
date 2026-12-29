@@ -1,5 +1,6 @@
 {
   callPackage,
+  hunspellDicts,
   librime,
   rime-data,
   rime-ice,
@@ -35,6 +36,10 @@ stevia.overrideAttrs (old: {
     "-Drime=enabled"
     "-Drime_data_dir=${rimeData}/share/rime-data"
   ];
+  postInstall = (old.postInstall or "") + ''
+    install -Dm644 ${hunspellDicts.en_US}/share/hunspell/en_US.aff $out/share/hunspell/en_US.aff
+    install -Dm644 ${hunspellDicts.en_US}/share/hunspell/en_US.dic $out/share/hunspell/en_US.dic
+  '';
   passthru = (old.passthru or { }) // {
     inherit rimeData;
   };
