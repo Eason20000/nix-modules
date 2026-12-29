@@ -11,6 +11,14 @@ let
 in
 {
   config = lib.mkIf (cfg.enable && cfg.type == "phosh") {
+    # Nixpkgs' Phosh module installs pkgs.stevia; use the Rime build for the
+    # session OSK as well as the greeter.
+    nixpkgs.overlays = lib.mkAfter [
+      (final: _prev: {
+        stevia = final.stevia-rime;
+      })
+    ];
+
     services.desktopManager.phosh = {
       enable = true;
       user = lib.mkDefault config.my.nixos.base.primaryUser;

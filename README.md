@@ -411,9 +411,11 @@ Sessions:
   `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. Phosh uses
   Stevia's built-in Rime completer for Chinese Pinyin (`('ibus','rime:cn')`)
   instead of the IBus-Rime engine (`pkgs/stevia` builds `stevia-rime` against
-  `librime` with merged `rime-data` and `rime-ice` data). Phosh is mobile only: `mobile` adds greetd/phrog with
-  Stevia as greeter OSK (matching the session keyboard), installs
-  `phosh-mobile-settings`, and adds the user to `input/render/video/audio`.
+  `librime` with merged `rime-data` and `rime-ice` data). The module overlay
+  maps `pkgs.stevia` to `stevia-rime` for nixpkgs' Phosh session OSK unit.
+  Phosh is mobile only: `mobile` adds greetd/phrog with Stevia as greeter OSK
+  (matching the session keyboard), installs `phosh-mobile-settings`, and adds
+  the user to `input/render/video/audio`.
 
 Assertions reject `gnome` + `mobile`, `phosh` + `desktop` (there is no Phosh
 workstation form), `monitorLayout != null` with `mobile`, and `mobile` without

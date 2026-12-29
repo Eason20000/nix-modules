@@ -279,10 +279,12 @@ classification: SP4 is a tablet on `denial` + `desktop`; PAGANI is `phosh` +
   `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. Phosh prefers
   Stevia's built-in Rime completer for Chinese (`('ibus','rime:cn')`), built
   via `pkgs/stevia` (`stevia-rime` with `librime` and merged `rime-data` +
-  `rime-ice` data), so no IBus-Rime engine is installed for this type. Phosh
-  is mobile only: `mobile` adds greetd/phrog with `stevia` as the greeter OSK
-  (matching the session keyboard), installs `phosh-mobile-settings`, and adds
-  the session user to `input/render/video/audio`.
+  `rime-ice` data), so no IBus-Rime engine is installed for this type. The
+  module overlay maps `pkgs.stevia` to `stevia-rime` because nixpkgs' Phosh
+  module installs `pkgs.stevia` directly for the session OSK. Phosh is mobile
+  only: `mobile` adds greetd/phrog with `stevia` as the greeter OSK (matching
+  the session keyboard), installs `phosh-mobile-settings`, and adds the
+  session user to `input/render/video/audio`.
 
 Assertions reject `gnome` + `mobile`, `phosh` + `desktop` (there is no Phosh
 workstation form), `monitorLayout != null` + `mobile`, and `mobile` with an
