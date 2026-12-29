@@ -362,8 +362,8 @@ directives. Disable it with
 
 `my.nixos.graphical.enable` turns on the shared graphical base: Avahi with
 nss-mdns, PipeWire, fonts (Adwaita and Noto CJK defaults), ibus/Rime, Bluetooth,
-rtkit, `programs.dconf`, and `file-roller`. Two orthogonal options choose the
-product, while three assertions reject unsupported combinations:
+rtkit, `programs.dconf`, `file-roller`, and `resources`. Two orthogonal options
+choose the product, while four assertions reject unsupported combinations:
 
 ```nix
 my.nixos.graphical = {
@@ -379,12 +379,14 @@ fixed system preset and never describes the physical chassis (the Surface Pro
 4 tablet is `denial` + `desktop`). There is no `apps` option and no per-feature
 Flatpak/printing/ratbagd/boot switch.
 
-`form = "desktop"` enables GDM, CUPS with the `gutenprint`, `hplipWithPlugin`
-and `splix` drivers plus `/var/lib/cups` persistence, Flatpak, ratbagd, the
-`resources` system package, the gdm dconf profile, and the desktop boot defaults
-(quiet console, Plymouth, silent boot menu). `form = "mobile"` leaves all of
-those at their upstream defaults (off) and does not touch `boot.*`; touch hosts
-keep full ownership of their boot configuration (unl0kr, kernel cmdline, DTB).
+CUPS with the `gutenprint`, `hplipWithPlugin` and `splix` drivers plus
+`/var/lib/cups` persistence, Flatpak, ratbagd, and the `resources` system
+package are shared across both forms. `form = "desktop"` additionally enables
+GDM, the GDM dconf profile, and the desktop boot defaults (quiet console,
+Plymouth, silent boot menu). `form = "mobile"` leaves GDM, Plymouth and those
+boot defaults at their upstream defaults (off) and does not touch `boot.*`;
+touch hosts keep full ownership of their boot configuration (unl0kr, kernel
+cmdline, DTB).
 
 Sessions:
 
@@ -404,31 +406,34 @@ Sessions:
   phone app list is maintained, suppresses the upstream direct tty1
   `phosh.service`, and disables unused GNOME services (`gnome-initial-setup`,
   `gnome-remote-desktop`, `gnome-user-share`, `rygel`). Excluded packages are
-  `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. `phosh` +
-  `mobile` adds greetd/phrog with Stevia as greeter OSK (matching the session
-  keyboard), installs `phosh-mobile-settings`, and adds the user to
-  `input/render/video/audio`. `phosh` + `desktop` uses GDM's session menu and
-  has a known limitation that Phoc defaults to XWayland off.
+  `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. Phosh is mobile
+  only: `mobile` adds greetd/phrog with Stevia as greeter OSK (matching the
+  session keyboard), installs `phosh-mobile-settings`, and adds the user to
+  `input/render/video/audio`.
 
-Assertions reject `gnome` + `mobile`, `monitorLayout != null` with `mobile`,
-and `mobile` without a `primaryUser`. `monitorLayout` installs a Mutter
-`monitors.xml` as `/etc/xdg/monitors.xml` for GDM/GNOME/Denial; keep the layout
-path in the consuming host (monitor serial numbers stay out of this repo).
-Never persist `~/.config/monitors.xml` with impermanence: Mutter writes it via
-`rename()`, which fails with `EBUSY` on a bind mount. Phosh uses `phocConfig`
-for outputs.
+Assertions reject `gnome` + `mobile`, `phosh` + `desktop` (there is no Phosh
+workstation form), `monitorLayout != null` with `mobile`, and `mobile` without
+a `primaryUser`. `monitorLayout` installs a Mutter `monitors.xml` as
+`/etc/xdg/monitors.xml` for GDM/GNOME/Denial; keep the layout path in the
+consuming host (monitor serial numbers stay out of this repo). Never persist
+`~/.config/monitors.xml` with impermanence: Mutter writes it via `rename()`,
+which fails with `EBUSY` on a bind mount. Phosh uses `phocConfig` for outputs.
 
 The home-manager bundle in `modules/home/nixos/graphical/` is selected from
-`osConfig.my.nixos.graphical`. Shared files (`common`, `settings`, `theme`,
-`ghostty`, `ime`) provide dconf defaults, GTK/Qt theme, Ghostty config, Rime
-input, and persistence for `.config/dconf`, `.local/share/keyrings`, and
-`.config/ibus/rime`. `gnome/` adds GNOME Shell extensions and Mutter/Shell
-dconf. `workstation.nix` and `flatpak.nix` are imported only for `desktop` form
-(workstation x86-only pieces are filtered by host platform); `phosh.nix` only
-persists Epiphany/Evolution data; `denial.nix` persists `.config/denial` and
-`.local/state/denial` for the mobile form. GNOME Remote Desktop is not managed:
-nixpkgs ships the daemon dormantly without declarative config or a
-`graphical.target` want, so no RDP listener exists.
+`osConfig.my.nixos.graphical`. Shared files (`applications`, `common`,
+`settings`, `theme`, `ghostty`, `ime`) provide the common app set
+(`alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`, `kooha`,
+`moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf defaults,
+GTK/Qt theme, Ghostty config, Rime input, and persistence for
+`.config/dconf`, `.local/share/keyrings`, and `.config/ibus/rime`.
+`flatpak.nix` is shared across forms/types. `gnome/` adds only GNOME Shell
+extensions and Mutter/Shell dconf. `workstation.nix` is imported only for
+`desktop` form for heavy creation/gaming/Windows packages (its x86-only pieces
+are filtered by host platform); `phosh.nix` only persists Epiphany/Evolution
+data; `denial.nix` persists `.config/denial` and `.local/state/denial` for the
+mobile form. GNOME Remote Desktop is not managed: nixpkgs ships the daemon
+dormantly without declarative config or a `graphical.target` want, so no RDP
+listener exists.
 
 ## Darwin graphical
 

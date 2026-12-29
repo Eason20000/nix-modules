@@ -5,13 +5,6 @@
 
   programs.gnome-shell.enable = true;
 
-  home.packages = with pkgs; [
-    piper
-    amberol
-    kooha
-    gnome-sound-recorder
-  ];
-
   dconf.settings = {
     "org/gnome/mutter" = {
       experimental-features = [

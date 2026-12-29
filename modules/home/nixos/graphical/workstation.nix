@@ -9,16 +9,11 @@
   home.packages =
     with pkgs;
     [
-      firefox
       godotPackages_4_6.godot
       gimp3-with-plugins
       prismlauncher
       libreoffice
-      alsa-utils
       crosspipe
-      waypipe
-      xwayland-satellite
-      moonlight-qt
       blender
     ]
     ++ lib.optionals stdenv.hostPlatform.isx86_64 (

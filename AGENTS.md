@@ -239,20 +239,23 @@ directive, `mdmon` crashes and NixOS warns.
 
 `my.nixos.graphical.enable` is the shared graphical base: Avahi with nss-mdns,
 PipeWire, fonts (Adwaita/Noto CJK defaults), ibus/Rime, Bluetooth, rtkit,
-`programs.dconf`, and `file-roller`. The public surface is two orthogonal
-options plus host data: `type = "gnome" | "denial" | "phosh"` (session or
-compositor only), `form = "desktop" | "mobile"` (fixed system preset only),
-and `monitorLayout`. There are deliberately no `apps`, `flatpak.enable`,
-`printing.enable`, `ratbagd.enable`, or `boot.enable` switches, and no legacy
-`my.nixos.desktop` alias.
+`programs.dconf`, `file-roller`, and `resources`. The public surface is two
+orthogonal options plus host data: `type = "gnome" | "denial" | "phosh"`
+(session or compositor only), `form = "desktop" | "mobile"` (fixed system
+preset only), and `monitorLayout`. There are deliberately no `apps`,
+`flatpak.enable`, `printing.enable`, `ratbagd.enable`, or `boot.enable`
+switches, and no legacy `my.nixos.desktop` alias.
 
-`form` derives the shell-independent preset in `default.nix`:
-`desktop` enables GDM, CUPS + drivers + `/var/lib/cups` persistence, Flatpak,
-ratbagd, `resources`, the gdm dconf profile, and the desktop boot defaults
-(quiet/Plymouth/loader timeout). `mobile` leaves those at upstream defaults
-(off) and writes no `boot.*` keys, so touch hosts own their boot, DTB and
-unl0kr configuration completely. `form` is not a chassis classification: SP4
-is a tablet on `denial` + `desktop`; PAGANI is `phosh` + `mobile`.
+Shared shell-independent services install for both forms: CUPS with
+`gutenprint`/`hplipWithPlugin`/`splix` drivers and `/var/lib/cups` persistence,
+Flatpak, ratbagd, and `resources`; Avahi stays on with `nssmdns4 = true` as the
+only allowed mDNS public surface. `form = "desktop"` adds GDM, the gdm dconf
+profile, and the desktop boot defaults (quiet console, Plymouth, silent boot
+menu); `form = "mobile"` leaves GDM/Plymouth/desktop boot defaults at their
+upstream defaults (off) and writes no `boot.*` keys, so touch hosts own their
+boot, DTB and unl0kr configuration completely. `form` is not a chassis
+classification: SP4 is a tablet on `denial` + `desktop`; PAGANI is `phosh` +
+`mobile`.
 
 `type` owns session-specific behaviour:
 
@@ -271,30 +274,34 @@ is a tablet on `denial` + `desktop`; PAGANI is `phosh` + `mobile`.
   module itself only enables core-shell/core-os-services), suppresses the
   direct `systemd.services.phosh.wantedBy`, disables `gnome-initial-setup`,
   `gnome-remote-desktop`, `gnome-user-share`, and `rygel`, and excludes
-  `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. `mobile` adds
-  greetd/phrog with `stevia` as the greeter OSK (matching the session keyboard),
-  installs `phosh-mobile-settings`, and adds the session user to
-  `input/render/video/audio`. `desktop` uses GDM's session menu and documents
-  Phoc's default XWayland-off as a known limitation.
+  `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. Phosh is mobile
+  only: `mobile` adds greetd/phrog with `stevia` as the greeter OSK (matching
+  the session keyboard), installs `phosh-mobile-settings`, and adds the
+  session user to `input/render/video/audio`.
 
-Assertions reject `gnome` + `mobile`, `monitorLayout != null` + `mobile`, and
-`mobile` with an empty `primaryUser`. `monitorLayout` remains
-Mutter/GDM-specific; never persist `~/.config/monitors.xml` with impermanence
-(rename onto bind mount fails with EBUSY). Phosh outputs use `phocConfig`.
+Assertions reject `gnome` + `mobile`, `phosh` + `desktop` (there is no Phosh
+workstation form), `monitorLayout != null` + `mobile`, and `mobile` with an
+empty `primaryUser`. `monitorLayout` remains Mutter/GDM-specific; never persist
+`~/.config/monitors.xml` with impermanence (rename onto bind mount fails with
+EBUSY). Phosh outputs use `phocConfig`.
 
 The home-manager `desktop` hierarchy is renamed to
 `modules/home/nixos/graphical/` and gated by
-`my.lib.on osConfig "graphical"`. Shared modules (`common`, `settings`,
-`theme`, `ghostty`, `ime`) provide dconf/theme/Ghostty/Rime and persist
-`.config/dconf`, `.local/share/keyrings`, and `.config/ibus/rime`. `gnome/`
-keeps GNOME Shell extensions and Mutter/Shell dconf. `workstation.nix` (with
-OBS merged in) and `flatpak.nix` are imported only for `desktop` form;
-workstation's x86-only packages are guarded by `stdenv.hostPlatform.isx86_64`,
-so an aarch64 desktop form still evaluates without x86-only apps. `phosh.nix`
-only persists Epiphany/Evolution data (apps come from core-apps);
-`denial.nix` persists `.config/denial` and `.local/state/denial` for mobile.
-Do not reintroduce a curated phone app list. GNOME Remote Desktop stays
-unmanaged; Phosh explicitly disables its dormant service set.
+`my.lib.on osConfig "graphical"`. Shared modules (`applications`, `common`,
+`settings`, `theme`, `ghostty`, `ime`) provide the cross-form common app set
+(`alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`, `kooha`,
+`moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf/theme/Ghostty/
+Rime and persist `.config/dconf`, `.local/share/keyrings`, and
+`.config/ibus/rime`. `flatpak.nix` is also shared across forms/types.
+`gnome/` keeps only GNOME Shell/extensions and Mutter/Shell dconf.
+`workstation.nix` (with OBS merged in) stays desktop-only for heavy
+creation/gaming/Windows packages; its x86-only packages are guarded by
+`stdenv.hostPlatform.isx86_64`, so an aarch64 desktop form still evaluates
+without x86-only apps. `phosh.nix` only persists Epiphany/Evolution data (apps
+come from core-apps); `denial.nix` persists `.config/denial` and
+`.local/state/denial` for mobile. Do not reintroduce a curated phone app list.
+GNOME Remote Desktop stays unmanaged; Phosh explicitly disables its dormant
+service set.
 
 GNOME Remote Desktop is not managed here. Current nixpkgs enables the
 `gnome-remote-desktop` package and links its units through
@@ -318,18 +325,17 @@ the option name through `my.lib.darwinOn osConfig "graphical"` in
 
 ## Graphical printing
 
-With `form = "desktop"`, the base enables CUPS with the driver packages and
-adds `/var/lib/cups` to `my.nixos.impermanence.extraDirectories`, keeping
-queues (`printers.conf`) and PPDs across a tmpfs reboot; `/var/cache/cups` is
-rebuilt by `cupsd` and is not persisted. `form = "mobile"` leaves CUPS and its
-drivers off. The base always enables Avahi with `nssmdns4 = true`, because the
-public firewall surface stays sshd plus mDNS. Only nss-mdns4 is enabled: mDNS
-printers rarely publish AAAA records, and an IPv6 minimal module can hand out
-a stale link-local address. Without it, `getaddrinfo()` cannot resolve
-`*.local`, so CUPS rejects DNS-SD printers with `Unable to connect to
-<name>.local:631: Name or service not known`. `services.printing.browsed` is
-only configured when printing is enabled (so mobile has no stray cups-browsed),
-and its `CreateIPPPrinterQueues` default stays `No`.
+The shared graphical base enables CUPS with the driver packages for both
+forms and adds `/var/lib/cups` to `my.nixos.impermanence.extraDirectories`,
+keeping queues (`printers.conf`) and PPDs across a tmpfs reboot;
+`/var/cache/cups` is rebuilt by `cupsd` and is not persisted. The base always
+enables Avahi with `nssmdns4 = true`, because the public firewall surface
+stays sshd plus mDNS. Only nss-mdns4 is enabled: mDNS printers rarely publish
+AAAA records, and an IPv6 minimal module can hand out a stale link-local
+address. Without it, `getaddrinfo()` cannot resolve `*.local`, so CUPS rejects
+DNS-SD printers with `Unable to connect to <name>.local:631: Name or service
+not known`. `services.printing.browsed` is configured because printing is
+enabled for both forms, and its `CreateIPPPrinterQueues` default stays `No`.
 
 ## kmscon console
 
