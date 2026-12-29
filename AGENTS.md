@@ -307,7 +307,10 @@ system-side IBus-Rime engine, and owns both the Rime config files and
 `.config/ibus/rime` persistence. Phosh has no IBus-Rime engine/config; its
 `phosh.nix` persists Epiphany/Evolution data plus Stevia's
 `.local/share/stevia/rime`. `gnome/` keeps only GNOME Shell/extensions and
-Mutter/Shell dconf.
+Mutter/Shell dconf. `extensions.nix` locally adds shell version 51 to the
+`app-grid-wizard` and `top-bar-organizer` metadata while upstream support is
+pending (Top Bar Organizer MR !5; App Grid Wizard issue #16); drop the
+overrides once nixpkgs ships 51-capable versions.
 `workstation.nix` (with OBS merged in) stays desktop-only for heavy
 creation/gaming/Windows packages; its x86-only packages are guarded by
 `stdenv.hostPlatform.isx86_64`, so an aarch64 desktop form still evaluates

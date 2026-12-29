@@ -6,6 +6,21 @@
 }:
 
 let
+  # Both extensions declare shell-version only through GNOME 50. Top Bar
+  # Organizer's metadata-only fix is upstream MR !5 (tested on 51.1); App Grid
+  # Wizard has only upstream issue #16, so verify it at runtime. Drop these
+  # overrides once nixpkgs ships versions that include "51".
+  allowGnome51 =
+    pkg:
+    pkg.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        if ! grep -q '"51"' metadata.json; then
+          substituteInPlace metadata.json \
+            --replace-fail '"50"' '"50", "51"'
+        fi
+      '';
+    });
+
   extensionsList = with pkgs.gnomeExtensions; [
     appindicator
     caffeine
@@ -18,11 +33,11 @@ let
     power-off-options
     middle-click-to-close-in-overview
     keep-pinned-apps-in-appgrid
-    app-grid-wizard
+    (allowGnome51 app-grid-wizard)
     launch-new-instance
     alphabetical-app-grid
     just-perfection
-    top-bar-organizer
+    (allowGnome51 top-bar-organizer)
   ];
 
 in
