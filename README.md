@@ -361,8 +361,10 @@ directives. Disable it with
 ## Graphical configuration
 
 `my.nixos.graphical.enable` turns on the shared graphical base: Avahi with
-nss-mdns, PipeWire, fonts (Adwaita and Noto CJK defaults), ibus/Rime, Bluetooth,
-rtkit, `programs.dconf`, `file-roller`, and `resources`. Two orthogonal options
+nss-mdns, PipeWire, fonts (Adwaita and Noto CJK defaults), input method support
+(IBus; Phosh uses Stevia's built-in UIM Pinyin `('ibus','uim:cn')`, other
+sessions use IBus/Rime), Bluetooth, rtkit, `programs.dconf`, `file-roller`, and
+`resources`. Two orthogonal options
 choose the product, while four assertions reject unsupported combinations:
 
 ```nix
@@ -406,10 +408,11 @@ Sessions:
   phone app list is maintained, suppresses the upstream direct tty1
   `phosh.service`, and disables unused GNOME services (`gnome-initial-setup`,
   `gnome-remote-desktop`, `gnome-user-share`, `rygel`). Excluded packages are
-  `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. Phosh is mobile
-  only: `mobile` adds greetd/phrog with Stevia as greeter OSK (matching the
-  session keyboard), installs `phosh-mobile-settings`, and adds the user to
-  `input/render/video/audio`.
+  `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. Phosh uses
+  Stevia's UIM completer for Chinese Pinyin (`('ibus','uim:cn')`) instead of
+  the IBus-Rime engine. Phosh is mobile only: `mobile` adds greetd/phrog with
+  Stevia as greeter OSK (matching the session keyboard), installs
+  `phosh-mobile-settings`, and adds the user to `input/render/video/audio`.
 
 Assertions reject `gnome` + `mobile`, `phosh` + `desktop` (there is no Phosh
 workstation form), `monitorLayout != null` with `mobile`, and `mobile` without

@@ -198,16 +198,19 @@ in
     i18n.inputMethod = {
       enable = true;
       type = "ibus";
-      ibus.engines = with pkgs.ibus-engines; [
-        (rime.override {
+      # Phosh's Stevia OSK uses its built-in UIM completer for Pinyin
+      # (`ibus` source id `uim:cn`) and does not speak to the IBus bus.
+      # Other session types keep IBus Rime.
+      ibus.engines = lib.optional (cfg.type != "phosh") (
+        pkgs.ibus-engines.rime.override {
           rimeDataPkgs = with pkgs; [
             rime-data
             rime-zhwiki
             rime-moegirl
             rime-ice
           ];
-        })
-      ];
+        }
+      );
     };
 
     environment.variables = {

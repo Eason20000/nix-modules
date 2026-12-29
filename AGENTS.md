@@ -238,8 +238,10 @@ directive, `mdmon` crashes and NixOS warns.
 ## Display configuration
 
 `my.nixos.graphical.enable` is the shared graphical base: Avahi with nss-mdns,
-PipeWire, fonts (Adwaita/Noto CJK defaults), ibus/Rime, Bluetooth, rtkit,
-`programs.dconf`, `file-roller`, and `resources`. The public surface is two
+PipeWire, fonts (Adwaita/Noto CJK defaults), input method support
+(IBus; Phosh uses Stevia's built-in UIM Pinyin `('ibus','uim:cn')`, other
+sessions use IBus/Rime), Bluetooth, rtkit, `programs.dconf`, `file-roller`,
+and `resources`. The public surface is two
 orthogonal options plus host data: `type = "gnome" | "denial" | "phosh"`
 (session or compositor only), `form = "desktop" | "mobile"` (fixed system
 preset only), and `monitorLayout`. There are deliberately no `apps`,
@@ -274,10 +276,12 @@ classification: SP4 is a tablet on `denial` + `desktop`; PAGANI is `phosh` +
   module itself only enables core-shell/core-os-services), suppresses the
   direct `systemd.services.phosh.wantedBy`, disables `gnome-initial-setup`,
   `gnome-remote-desktop`, `gnome-user-share`, and `rygel`, and excludes
-  `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. Phosh is mobile
-  only: `mobile` adds greetd/phrog with `stevia` as the greeter OSK (matching
-  the session keyboard), installs `phosh-mobile-settings`, and adds the
-  session user to `input/render/video/audio`.
+  `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. Phosh prefers
+  Stevia's UIM completer for Chinese (`('ibus','uim:cn')`), so no IBus-Rime
+  engine is installed for this type. Phosh is mobile only: `mobile` adds
+  greetd/phrog with `stevia` as the greeter OSK (matching the session
+  keyboard), installs `phosh-mobile-settings`, and adds the session user to
+  `input/render/video/audio`.
 
 Assertions reject `gnome` + `mobile`, `phosh` + `desktop` (there is no Phosh
 workstation form), `monitorLayout != null` + `mobile`, and `mobile` with an

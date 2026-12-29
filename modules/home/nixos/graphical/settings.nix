@@ -1,8 +1,24 @@
-{ lib, pkgs, ... }:
+{
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}:
 
 let
   wallpaper = import ../../wallpaper.nix { inherit pkgs; };
-
+  graphical = osConfig.my.nixos.graphical;
+  inputMethodSource =
+    if graphical.type == "phosh" then
+      lib.gvariant.mkTuple [
+        "ibus"
+        "uim:cn"
+      ]
+    else
+      lib.gvariant.mkTuple [
+        "ibus"
+        "rime"
+      ];
 in
 {
   dconf.settings = {
@@ -20,10 +36,7 @@ in
           "xkb"
           "us"
         ])
-        (lib.gvariant.mkTuple [
-          "ibus"
-          "rime"
-        ])
+        inputMethodSource
       ];
       xkb-options = [ "caps:ctrl_shifted_capslock" ];
     };
