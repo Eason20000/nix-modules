@@ -1,8 +1,7 @@
 { ... }:
 
 {
-  # Match GNOME Console (kgx) 51 default dark livery: #1c1c1f background,
-  # #ffffff foreground, the same 16-color palette, and inverse cursor/selection.
+  # GNOME Console (kgx) 51 dark livery.
   programs.alacritty = {
     enable = true;
     settings = {

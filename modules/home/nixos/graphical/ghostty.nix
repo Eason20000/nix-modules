@@ -5,8 +5,7 @@
     enable = true;
     systemd.enable = true;
     enableBashIntegration = true;
-    # Match GNOME Console (kgx) 51 default dark livery: black-ish
-    # background, white foreground, and inverse cursor/selection cells.
+    # GNOME Console (kgx) 51 dark livery.
     themes.adwaita = {
       background = "1c1c1f";
       foreground = "ffffff";

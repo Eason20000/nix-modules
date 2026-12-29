@@ -56,7 +56,6 @@ in
         palette-light-magenta = "192,97,203";
         palette-light-cyan = "79,210,253";
         palette-white = "246,245,244";
-        # Match GNOME Console (kgx) 51 default dark livery foreground.
         palette-foreground = "255,255,255";
         palette-background = "28,28,31";
         xkb-options = "caps:ctrl_shifted_capslock";
