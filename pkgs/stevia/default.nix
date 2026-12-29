@@ -30,7 +30,10 @@ let
 in
 stevia.overrideAttrs (old: {
   pname = "stevia-rime";
-  patches = (old.patches or [ ]) ++ [ ./0001-completers-add-Rime.patch ];
+  patches = (old.patches or [ ]) ++ [
+    ./0001-completers-add-Rime.patch
+    ./0002-input-surface-keyboard-repeat.patch
+  ];
   buildInputs = (old.buildInputs or [ ]) ++ [ librime ];
   mesonFlags = (old.mesonFlags or [ ]) ++ [
     "-Drime=enabled"

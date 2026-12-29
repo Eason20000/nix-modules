@@ -1,0 +1,84 @@
+diff --git a/src/pos-input-surface.c b/src/pos-input-surface.c
+index 3576c68..5ec1d72 100644
+--- a/src/pos-input-surface.c
++++ b/src/pos-input-surface.c
+@@ -116,6 +116,7 @@ struct _PosInputSurface {
+   GSettings                  *a11y_settings;
+   GSettings                  *input_settings;
+   GSettings                  *osk_settings;
++  GSettings                  *keyboard_settings;
+   GnomeXkbInfo               *xkbinfo;
+ 
+   PosLogindSession           *logind_session;
+@@ -259,6 +260,24 @@ pos_input_surface_delete_last_word (PosInputSurface *self)
+ }
+ 
+ 
++static guint
++pos_input_surface_get_key_repeat_delay (PosInputSurface *self)
++{
++  guint delay = g_settings_get_uint (self->keyboard_settings, "delay");
++
++  return delay ?: BS_KEY_REPEAT_DELAY;
++}
++
++
++static guint
++pos_input_surface_get_key_repeat_interval (PosInputSurface *self, guint fallback)
++{
++  guint interval = g_settings_get_uint (self->keyboard_settings, "repeat-interval");
++
++  return interval ?: fallback;
++}
++
++
+ static gboolean
+ on_bs_key_repeat (gpointer data)
+ {
+@@ -278,12 +297,14 @@ on_bs_long_press_timeout (gpointer data)
+   guint interval;
+ 
+   if (pos_input_method_get_active (self->input_method)) {
+-    interval = BS_KEY_REPEAT_INTERVAL_WORD;
++    interval = pos_input_surface_get_key_repeat_interval (self,
++                                                          BS_KEY_REPEAT_INTERVAL_WORD);
+     pos_input_surface_set_backspace_mode (self, POS_BACKSPACE_MODE_WORD);
+   } else {
+     /* When no input method is active we delete individual chars which should
+      * happen faster than deleting whole words */
+-    interval = BS_KEY_REPEAT_INTERVAL_CHAR;
++    interval = pos_input_surface_get_key_repeat_interval (self,
++                                                          BS_KEY_REPEAT_INTERVAL_CHAR);
+   }
+ 
+   self->bs_repeat_id = g_timeout_add (interval, on_bs_key_repeat, self);
+@@ -303,8 +324,11 @@ pos_input_surface_set_backspace_pressed (PosInputSurface *self, const char *symb
+     return FALSE;
+   }
+ 
+-  if (!self->bs_repeat_id) {
+-    self->bs_repeat_id = g_timeout_add_once (BS_KEY_REPEAT_DELAY,
++  if (!self->bs_repeat_id &&
++      g_settings_get_boolean (self->keyboard_settings, "repeat")) {
++    guint delay = pos_input_surface_get_key_repeat_delay (self);
++
++    self->bs_repeat_id = g_timeout_add_once (delay,
+                                              on_bs_long_press_timeout,
+                                              self);
+     g_source_set_name_by_id (self->bs_repeat_id, "[pos-bs-long-press-timeout]");
+@@ -1675,6 +1699,7 @@ pos_input_surface_finalize (GObject *object)
+   g_clear_object (&self->a11y_settings);
+   g_clear_object (&self->input_settings);
+   g_clear_object (&self->osk_settings);
++  g_clear_object (&self->keyboard_settings);
+   g_clear_object (&self->xkbinfo);
+   g_clear_object (&self->clipboard_manager);
+   g_clear_object (&self->completer);
+@@ -2394,6 +2419,7 @@ pos_input_surface_init (PosInputSurface *self)
+   self->osks = g_ptr_array_new_full (3, (GDestroyNotify)gtk_widget_destroy);
+   self->xkbinfo = gnome_xkb_info_new ();
+   self->input_settings = g_settings_new ("org.gnome.desktop.input-sources");
++  self->keyboard_settings = g_settings_new ("org.gnome.desktop.peripherals.keyboard");
+   self->osk_settings = g_settings_new ("mobi.phosh.osk");
+   g_signal_connect_swapped (self->osk_settings, "changed::completion-mode",
+                             G_CALLBACK (on_completion_mode_changed),
