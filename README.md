@@ -424,13 +424,15 @@ consuming host (monitor serial numbers stay out of this repo). Never persist
 which fails with `EBUSY` on a bind mount. Phosh uses `phocConfig` for outputs.
 
 The home-manager bundle in `modules/home/nixos/graphical/` is selected from
-`osConfig.my.nixos.graphical`. Shared files (`applications`, `common`,
-`settings`, `theme`, `ghostty`, `ime`) provide the common app set
-(`alacritty`, `alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`,
-`kooha`, `moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf defaults,
-GTK/Qt theme, Ghostty config, Rime input, and persistence for
+`osConfig.my.nixos.graphical`. Shared files (`alacritty`, `applications`,
+`common`, `settings`, `theme`, `ghostty`, `ime`) provide the common app set
+(`alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`, `kooha`,
+`moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf defaults,
+GTK/Qt theme, Ghostty/Alacritty configs, Rime input, and persistence for
 `.config/dconf`, `.local/share/keyrings`, `.config/ibus/rime`, and
-`.local/share/stevia/rime`.
+`.local/share/stevia/rime`. Ghostty, Alacritty, and kmscon share the GNOME
+Console (kgx) 51 dark palette (`#1c1c1f` background, `#ffffff` foreground,
+kgx 16-color palette, inverse cursor/selection).
 `flatpak.nix` is shared across forms/types. `gnome/` adds only GNOME Shell
 extensions and Mutter/Shell dconf. `workstation.nix` is imported only for
 `desktop` form for heavy creation/gaming/Windows packages (its x86-only pieces

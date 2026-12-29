@@ -9,6 +9,7 @@ let
 in
 {
   imports = [
+    ./alacritty.nix
     ./applications.nix
     ./common.nix
     ./flatpak.nix

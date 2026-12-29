@@ -292,12 +292,15 @@ EBUSY). Phosh outputs use `phocConfig`.
 
 The home-manager `desktop` hierarchy is renamed to
 `modules/home/nixos/graphical/` and gated by
-`my.lib.on osConfig "graphical"`. Shared modules (`applications`, `common`,
-`settings`, `theme`, `ghostty`, `ime`) provide the cross-form common app set
-(`alacritty`, `alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`,
-`kooha`, `moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf/theme/Ghostty/
-Rime and persist `.config/dconf`, `.local/share/keyrings`,
-`.config/ibus/rime`, and `.local/share/stevia/rime`. `flatpak.nix` is also shared across forms/types.
+`my.lib.on osConfig "graphical"`. Shared modules (`alacritty`, `applications`,
+`common`, `settings`, `theme`, `ghostty`, `ime`) provide the cross-form common
+app set (`alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`, `kooha`,
+`moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf/theme/Ghostty/
+Alacritty/Rime and persist `.config/dconf`, `.local/share/keyrings`,
+`.config/ibus/rime`, and `.local/share/stevia/rime`. Ghostty, Alacritty, and
+kmscon share the GNOME Console (kgx) 51 dark palette (`#1c1c1f` background,
+`#ffffff` foreground, kgx 16-color palette, inverse cursor/selection).
+`flatpak.nix` is also shared across forms/types.
 `gnome/` keeps only GNOME Shell/extensions and Mutter/Shell dconf.
 `workstation.nix` (with OBS merged in) stays desktop-only for heavy
 creation/gaming/Windows packages; its x86-only packages are guarded by
