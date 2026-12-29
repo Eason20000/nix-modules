@@ -9,5 +9,6 @@
     ".cache/epiphany"
     ".config/evolution"
     ".local/share/evolution"
+    ".local/share/stevia/rime"
   ];
 }

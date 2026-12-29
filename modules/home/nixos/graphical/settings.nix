@@ -12,7 +12,7 @@ let
     if graphical.type == "phosh" then
       lib.gvariant.mkTuple [
         "ibus"
-        "uim:cn"
+        "rime:cn"
       ]
     else
       lib.gvariant.mkTuple [

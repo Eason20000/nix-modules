@@ -362,7 +362,7 @@ directives. Disable it with
 
 `my.nixos.graphical.enable` turns on the shared graphical base: Avahi with
 nss-mdns, PipeWire, fonts (Adwaita and Noto CJK defaults), input method support
-(IBus; Phosh uses Stevia's built-in UIM Pinyin `('ibus','uim:cn')`, other
+(IBus; Phosh uses Stevia's built-in Rime Pinyin `('ibus','rime:cn')`, other
 sessions use IBus/Rime), Bluetooth, rtkit, `programs.dconf`, `file-roller`, and
 `resources`. Two orthogonal options
 choose the product, while four assertions reject unsupported combinations:
@@ -409,8 +409,9 @@ Sessions:
   `phosh.service`, and disables unused GNOME services (`gnome-initial-setup`,
   `gnome-remote-desktop`, `gnome-user-share`, `rygel`). Excluded packages are
   `gnome-tour`, `gnome-extensions-app`, and `gnome-software`. Phosh uses
-  Stevia's UIM completer for Chinese Pinyin (`('ibus','uim:cn')`) instead of
-  the IBus-Rime engine. Phosh is mobile only: `mobile` adds greetd/phrog with
+  Stevia's built-in Rime completer for Chinese Pinyin (`('ibus','rime:cn')`)
+  instead of the IBus-Rime engine (`pkgs/stevia` builds `stevia-rime` against
+  `librime` with merged `rime-data` and `rime-ice` data). Phosh is mobile only: `mobile` adds greetd/phrog with
   Stevia as greeter OSK (matching the session keyboard), installs
   `phosh-mobile-settings`, and adds the user to `input/render/video/audio`.
 
@@ -428,7 +429,8 @@ The home-manager bundle in `modules/home/nixos/graphical/` is selected from
 (`alacritty`, `alsa-utils`, `amberol`, `firefox`, `gnome-sound-recorder`,
 `kooha`, `moonlight-qt`, `piper`, `waypipe`, `xwayland-satellite`), dconf defaults,
 GTK/Qt theme, Ghostty config, Rime input, and persistence for
-`.config/dconf`, `.local/share/keyrings`, and `.config/ibus/rime`.
+`.config/dconf`, `.local/share/keyrings`, `.config/ibus/rime`, and
+`.local/share/stevia/rime`.
 `flatpak.nix` is shared across forms/types. `gnome/` adds only GNOME Shell
 extensions and Mutter/Shell dconf. `workstation.nix` is imported only for
 `desktop` form for heavy creation/gaming/Windows packages (its x86-only pieces

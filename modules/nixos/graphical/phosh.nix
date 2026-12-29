@@ -46,7 +46,7 @@ in
       enable = true;
       osk = {
         enable = true;
-        package = pkgs.stevia;
+        package = pkgs.stevia-rime;
       };
     };
 
