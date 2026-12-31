@@ -33,6 +33,7 @@ let
     power-off-options
     middle-click-to-close-in-overview
     keep-pinned-apps-in-appgrid
+    native-window-placement
     (allowGnome51 app-grid-wizard)
     launch-new-instance
     alphabetical-app-grid

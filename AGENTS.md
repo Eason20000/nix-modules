@@ -314,7 +314,10 @@ system-side IBus-Rime engine, and owns both the Rime config files and
 Mutter/Shell dconf. `extensions.nix` locally adds shell version 51 to the
 `app-grid-wizard` and `top-bar-organizer` metadata while upstream support is
 pending (Top Bar Organizer MR !5; App Grid Wizard issue #16); drop the
-overrides once nixpkgs ships 51-capable versions.
+overrides once nixpkgs ships 51-capable versions. `native-window-placement` is
+enabled with the package overlay's !355 rewrite patch (see
+`pkgs/native-window-placement-355.patch`); drop it once nixpkgs ships the
+upstream rewrite.
 `workstation.nix` (with OBS merged in) stays desktop-only for heavy
 creation/gaming/Windows packages; its x86-only packages are guarded by
 `stdenv.hostPlatform.isx86_64`, so an aarch64 desktop form still evaluates

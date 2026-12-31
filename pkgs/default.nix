@@ -16,6 +16,16 @@ in
 {
   nixpkgs.overlays = [
     (final: prev: {
+      # GNOME/gnome-shell-extensions !355 (dd47ff5), with paths adapted to
+      # the extensions.gnome.org zip layout. Drop once upstream ships it.
+      gnomeExtensions = prev.gnomeExtensions // {
+        native-window-placement = prev.gnomeExtensions.native-window-placement.overrideAttrs (old: {
+          patches = (old.patches or [ ]) ++ [
+            ./native-window-placement-355.patch
+          ];
+        });
+      };
+
       system-status = final.callPackage ./system-status.nix { };
       libadwaita-kde-kvantum = final.callPackage ./libadwaita-kde-kvantum.nix { };
       strata = final.callPackage ./strata.nix { };

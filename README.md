@@ -445,7 +445,10 @@ and owns both the Rime config files and `.config/ibus/rime` persistence.
 `extensions.nix` locally adds shell version 51 to the `app-grid-wizard` and
 `top-bar-organizer` metadata while upstream support is pending (Top Bar
 Organizer MR !5; App Grid Wizard issue #16); drop the overrides once nixpkgs
-ships 51-capable versions.
+ships 51-capable versions. `native-window-placement` is enabled with the
+package overlay's !355 rewrite patch (see
+`pkgs/native-window-placement-355.patch`); drop it once nixpkgs ships the
+upstream rewrite.
 `workstation.nix` is imported only for `desktop` form for heavy
 creation/gaming/Windows packages (its x86-only pieces are filtered by host
 platform); `phosh.nix` persists Epiphany/Evolution data plus Stevia's
