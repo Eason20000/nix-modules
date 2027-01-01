@@ -21,6 +21,10 @@ let
       ];
 in
 {
+  home.file.".face" = lib.mkIf (graphical.avatar != null) {
+    source = graphical.avatar;
+  };
+
   dconf.settings = {
     "org/gnome/desktop/a11y".always-show-universal-access-status = true;
 
@@ -58,20 +62,19 @@ in
       speed = 0.6;
     };
 
-    "org/gnome/desktop/interface" =
-      {
-        show-battery-percentage = true;
-        accent-color = "orange";
-        gtk-theme = "adw-gtk3-dark";
-        color-scheme = "prefer-dark";
-        document-font-name = "Sans 11";
-        font-name = "Sans 11";
-        monospace-font-name = "Monospace 11";
-      }
-      // lib.optionalAttrs (graphical.type == "phosh") {
-        clock-show-date = false;
-        clock-show-weekday = false;
-      };
+    "org/gnome/desktop/interface" = {
+      show-battery-percentage = true;
+      accent-color = "orange";
+      gtk-theme = "adw-gtk3-dark";
+      color-scheme = "prefer-dark";
+      document-font-name = "Sans 11";
+      font-name = "Sans 11";
+      monospace-font-name = "Monospace 11";
+    }
+    // lib.optionalAttrs (graphical.type == "phosh") {
+      clock-show-date = false;
+      clock-show-weekday = false;
+    };
 
     "org/gnome/desktop/wm/preferences" = {
       button-layout = "appmenu:minimize,maximize,close";

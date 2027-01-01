@@ -244,7 +244,7 @@ sessions use IBus/Rime), Bluetooth, rtkit, `programs.dconf`, `file-roller`,
 and `resources`. The public surface is two
 orthogonal options plus host data: `type = "gnome" | "denial" | "phosh"`
 (session or compositor only), `form = "desktop" | "mobile"` (fixed system
-preset only), and `monitorLayout`. There are deliberately no `apps`,
+preset only), `monitorLayout`, and `avatar`. There are deliberately no `apps`,
 `flatpak.enable`, `printing.enable`, `ratbagd.enable`, or `boot.enable`
 switches, and no legacy `my.nixos.desktop` alias.
 
@@ -293,7 +293,13 @@ Assertions reject `gnome` + `mobile`, `phosh` + `desktop` (there is no Phosh
 workstation form), `monitorLayout != null` + `mobile`, and `mobile` with an
 empty `primaryUser`. `monitorLayout` remains Mutter/GDM-specific; never persist
 `~/.config/monitors.xml` with impermanence (rename onto bind mount fails with
-EBUSY). Phosh outputs use `phocConfig`.
+EBUSY). Phosh outputs use `phocConfig`. `avatar` installs an image as
+`~/.face` via the home graphical module (both forms): AccountsService
+defaults `IconFile` to `~/.face` when no icon is recorded in
+`/var/lib/AccountsService/users/`, so every greeter picks it up without
+persisting AccountsService state; GNOME Settings avatar changes are
+overwritten on the next activation. It is not `~/.face.icon`: only
+direct-reading greeters (e.g. SDDM) use that path, and no session here does.
 
 The home-manager `desktop` hierarchy is renamed to
 `modules/home/nixos/graphical/` and gated by

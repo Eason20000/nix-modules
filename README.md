@@ -373,6 +373,7 @@ my.nixos.graphical = {
   type = "gnome";   # "gnome" | "denial" | "phosh": session/compositor only
   form = "desktop"; # "desktop" | "mobile": fixed system preset only
   monitorLayout = null; # Mutter/GDM data, desktop form only
+  avatar = null; # user avatar image, installed as ~/.face (all forms)
 };
 ```
 
@@ -427,6 +428,12 @@ a `primaryUser`. `monitorLayout` installs a Mutter `monitors.xml` as
 consuming host (monitor serial numbers stay out of this repo). Never persist
 `~/.config/monitors.xml` with impermanence: Mutter writes it via `rename()`,
 which fails with `EBUSY` on a bind mount. Phosh uses `phocConfig` for outputs.
+`avatar` installs the given image as `~/.face` through home-manager:
+AccountsService falls back to `~/.face` for `IconFile` when no per-user icon
+is recorded, so GDM, the lock screen and Stevia show it on both forms without
+persisting `/var/lib/AccountsService` (tmpfs roots would drop it). Keep the
+image path in the consuming host. Avatar changes made in GNOME Settings are
+overwritten on the next activation.
 
 The home-manager bundle in `modules/home/nixos/graphical/` is selected from
 `osConfig.my.nixos.graphical`. Shared files (`alacritty`, `applications`,

@@ -67,6 +67,21 @@ in
         with `rename()`, which fails with EBUSY on a bind mount.
       '';
     };
+
+    avatar = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = ''
+        User avatar image installed as `~/.face` by the home-manager
+        graphical module. AccountsService reports `~/.face` as the
+        `IconFile` whenever no per-user icon is recorded in
+        `/var/lib/AccountsService/users/`, so GDM, the GNOME lock screen
+        and Phosh/Stevia all pick it up without persisting AccountsService
+        state (which a tmpfs root would drop on every reboot). Valid for
+        both forms; changes made in GNOME Settings are overwritten on the
+        next activation.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
