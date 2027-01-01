@@ -30,7 +30,7 @@ in
         # initial_session is configured. Per upstream SESSION_STARTUP.md,
         # the regular greeter path launches denial-session without
         # --start-locked (greetd has already authenticated).
-        default_session.command = "${config.programs.denial.package}/bin/denial-session";
+        default_session.command = lib.mkForce "${config.programs.denial.package}/bin/denial-session";
         initial_session = {
           command = "${config.programs.denial.package}/bin/denial-session --start-locked";
           user = user;
