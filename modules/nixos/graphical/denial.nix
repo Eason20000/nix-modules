@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 
@@ -25,9 +26,15 @@ in
 
     services.greetd = lib.mkIf (cfg.form == "mobile") {
       enable = true;
-      settings.initial_session = {
-        command = "${config.programs.denial.package}/bin/denial-session --start-locked";
-        user = user;
+      settings = {
+        # greetd >= 0.10 requires default_session.command even when an
+        # initial_session is configured; agreety is the bounded fallback
+        # greeter if the initial session ever exits.
+        default_session.command = "${pkgs.greetd}/bin/agreety";
+        initial_session = {
+          command = "${config.programs.denial.package}/bin/denial-session --start-locked";
+          user = user;
+        };
       };
     };
 
