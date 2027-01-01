@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 
@@ -28,9 +27,10 @@ in
       enable = true;
       settings = {
         # greetd >= 0.10 requires default_session.command even when an
-        # initial_session is configured; agreety is the bounded fallback
-        # greeter if the initial session ever exits.
-        default_session.command = "${pkgs.greetd}/bin/agreety";
+        # initial_session is configured. Per upstream SESSION_STARTUP.md,
+        # the regular greeter path launches denial-session without
+        # --start-locked (greetd has already authenticated).
+        default_session.command = "${config.programs.denial.package}/bin/denial-session";
         initial_session = {
           command = "${config.programs.denial.package}/bin/denial-session --start-locked";
           user = user;
