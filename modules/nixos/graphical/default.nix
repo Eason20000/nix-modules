@@ -231,7 +231,7 @@ in
       "QT_IM_MODULE" = lib.mkForce null;
     };
 
-    boot = lib.mkIf desktop {
+    boot = {
       kernelParams = [
         "quiet"
         "rd.udev.log_level=3"
