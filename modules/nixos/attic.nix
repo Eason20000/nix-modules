@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 
@@ -103,6 +104,32 @@ in
         `my.nixos.impermanence`. Harmless when impermanence is disabled.
       '';
     };
+
+    settings = lib.mkOption {
+      type = (pkgs.formats.toml { }).type;
+      default = { };
+      description = ''
+        Extra atticd settings merged over the defaults, passed through to
+        `services.atticd.settings`. For example an S3 storage backend:
+
+        `{ storage = { type = "s3"; bucket = "attic"; endpoint = "https://s3.example/"; region = "us-east-1"; }; }`
+
+        S3 credentials come from `AWS_ACCESS_KEY_ID` /
+        `AWS_SECRET_ACCESS_KEY` in the environment file. Top-level tables
+        replace the defaults wholesale, except `garbage-collection` which is
+        merged key-by-key.
+      '';
+    };
+
+    memoryMax = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = "4G";
+      example = "4G";
+      description = ''
+        `MemoryMax=` for atticd. `null` leaves it unbounded. A server that
+        only receives explicit pushes should never grow without bound.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -141,12 +168,25 @@ in
         // lib.optionalAttrs (cfg.retentionPeriod != null) {
           default-retention-period = cfg.retentionPeriod;
         };
+      }
+      // cfg.settings
+      // {
+        garbage-collection = {
+          interval = cfg.gcInterval;
+        }
+        // lib.optionalAttrs (cfg.retentionPeriod != null) {
+          default-retention-period = cfg.retentionPeriod;
+        }
+        // (cfg.settings.garbage-collection or { });
       };
     };
 
     systemd.services.atticd.serviceConfig = {
       DynamicUser = lib.mkForce false;
       StateDirectoryMode = "0700";
+    }
+    // lib.optionalAttrs (cfg.memoryMax != null) {
+      MemoryMax = cfg.memoryMax;
     };
 
     systemd.tmpfiles.rules = [

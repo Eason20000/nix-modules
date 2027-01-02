@@ -62,6 +62,15 @@ in
       description = "Seconds between remote polls.";
     };
 
+    postDeploymentCommand = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = ''
+        Script run by comin after each deployment (see upstream
+        `services.comin.postDeploymentCommand` for the `COMIN_*` env).
+      '';
+    };
+
     persist = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -85,6 +94,7 @@ in
     services.comin = {
       enable = true;
       buildAttemptsLimit = cfg.buildAttemptsLimit;
+      postDeploymentCommand = cfg.postDeploymentCommand;
       remotes = [
         {
           name = "origin";

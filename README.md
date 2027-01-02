@@ -118,7 +118,15 @@ empty `publicKey` are ignored until bootstrap finishes.
 the consumer declares the Forgejo remote URL, branch and a read-only
 `accessTokenPath` (for example a SOPS secret); comin polls the remote and
 deploys `nixosConfigurations.<hostname>` with the configured operation
-(`switch` by default, finite `buildAttemptsLimit`).
+(`switch` by default, finite `buildAttemptsLimit`). An optional
+`postDeploymentCommand` is passed through (for example to push the new
+closure to Attic once per deployment instead of running watch-store).
+
+`my.nixos.attic.settings` passes through to `services.atticd.settings`
+(top-level tables replace defaults, `garbage-collection` merges), which is
+how an S3 storage backend is configured; credentials come from
+`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in the environment file, and
+`memoryMax` bounds the server process by default (4G).
 
 `my.nixos.atticClient.watchStore` adds a systemd service and
 `my.darwin.atticClient.watchStore` adds a launchd daemon that run
