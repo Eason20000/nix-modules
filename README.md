@@ -74,6 +74,29 @@ the generic system-level substituter defaults (`cache.nixos.org` +
 `nixConfig` alone does not reach `nixos-rebuild`/`darwin-rebuild` runs that do
 not accept the flake config.
 
+## Web proxy and dynamic MagicDNS records
+
+`my.nixos.webProxy` runs an Nginx HTTPS entry point on one host: it issues a
+shared ACME wildcard certificate for `*.<domain>` (DNS-01) and publishes
+each declared service as `https://<name>.<domain>/`, proxied to the service's
+loopback backend. Backends should bind loopback only; the proxy itself is
+reached through the tailnet (the `tailscale0` trusted interface).
+
+Service names must also resolve. `my.nixos.headscale.dynamicRecords` lists
+`{ name; hostName; }` pairs; on the Headscale host a small generator resolves
+each target host's *current* tailnet IPs at runtime and atomically writes
+`extra_records_path` JSON (merged with the static `extraRecords`). No
+tailnet address is ever written into the Nix configuration. The generator
+runs before `headscale.service` (static records only until the node's own
+address exists), after `tailscaled`, and on a five-minute timer.
+
+## Forgejo-ready loopback services
+
+Services such as Forgejo (`services.forgejo` with `HTTP_ADDR = "127.0.0.1"`)
+can be published through `webProxy` without exposing their backend ports:
+set their public domain/`ROOT_URL` to the `https://<name>.<domain>/` name
+and declare the loopback port under `my.nixos.webProxy.services`.
+
 ## Cluster binary cache (Attic)
 
 `my.nixos.attic` is a server role, declared on one NixOS host, that runs

@@ -24,5 +24,6 @@
     ./strata.nix
     ./attic.nix
     ./attic-client.nix
+    ./web-proxy.nix
   ];
 }

@@ -135,6 +135,18 @@ non-central declaration model: builder hosts declare their own role and
   host's sshd (`builder.sshUser`); the optional `hostName`, `port`, `sshUser`,
   and `publicHostKey` fields override the transport for a separate endpoint
   (such as a VM SSH port) without changing `builder`.
+- `my.nixos.webProxy` is the optional 443 entry point for loopback web
+  services on a host (shared ACME wildcard, Nginx vhosts by subdomain). It
+  opens no LAN/WAN firewall ports; the tailnet module's trusted
+  `tailscale0` is the boundary. Service names are published through
+  `my.nixos.headscale.dynamicRecords`, whose generator resolves each target
+  hostname to its *current* tailnet IPs at runtime and atomically writes
+  `extra_records_path` (merged with the static `extraRecords`, because the
+  file replaces them). Never hardcode a `100.64.x.x` address in a consumer
+  config: declare names and target hostnames only. The generator runs as a
+  headscale `ExecStartPre` (static-only is valid then), after `tailscaled`,
+  and on a timer; keep the output sorted and stable so the file hash does
+  not churn.
 - `my.nixos.attic` declares the cluster Attic binary cache server role and
   `atticClient` (NixOS/Darwin) discovers it through `my.lib.queryAtticServers`.
   Keep secrets out of this public repo: the JWT environment file, push token
