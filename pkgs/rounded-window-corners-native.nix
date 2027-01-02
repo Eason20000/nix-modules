@@ -10,6 +10,8 @@ stdenvNoCC.mkDerivation {
   pname = "gnome-shell-extension-rounded-window-corners-native";
   version = "51.4";
 
+  extensionUuid = "rounded-window-corners@ztrahmet.github.io";
+
   src = fetchFromGitHub {
     owner = "ztrahmet";
     repo = "rounded-window-corners";
