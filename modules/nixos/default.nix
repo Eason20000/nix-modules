@@ -22,5 +22,7 @@
     ./norgb.nix
     ./llama-cpp.nix
     ./strata.nix
+    ./attic.nix
+    ./attic-client.nix
   ];
 }

@@ -81,6 +81,25 @@ rec {
     in
     fromNixos ++ fromDarwin;
 
+  # Collect every cluster Attic cache published by a NixOS host with
+  # my.nixos.attic.enable and a non-empty public key. Each entry has the
+  # cache URL, API endpoint, cache name and public key.
+  queryAtticServers =
+    inputs:
+    let
+      nixos = inputs.self.nixosConfigurations or { };
+      servers = lib.filterAttrs (
+        _: h: (h.config.my.nixos.attic.enable or false) && (h.config.my.nixos.attic.publicKey or "") != ""
+      ) nixos;
+    in
+    lib.mapAttrsToList (_: h: {
+      inherit (h.config.my.nixos.attic)
+        endpoint
+        cacheName
+        ;
+      url = h.config.my.nixos.attic.cacheUrl;
+    }) servers;
+
   # LAN address of a NixOS host without the CIDR suffix, or null when
   # my.nixos.net.address is unset.
   lanAddress =

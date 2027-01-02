@@ -67,6 +67,37 @@ The consuming host must set the required `my.nixos.base` options and connect any
 secret files itself. For example, `my.nixos.buildMachine.sshKeyFile` is a path
 supplied by the consumer.
 
+Both base modules import `common/nix-substituters.nix`, the single source for
+the generic system-level substituter defaults (`cache.nixos.org` +
+`nix-community.cachix.org`). Consumers add private caches at system level via
+`nix.settings.extra-substituters` / `extra-trusted-public-keys`; a flake's
+`nixConfig` alone does not reach `nixos-rebuild`/`darwin-rebuild` runs that do
+not accept the flake config.
+
+## Cluster binary cache (Attic)
+
+`my.nixos.attic` is a server role, declared on one NixOS host, that runs
+[`atticd`](https://github.com/zhaofengli/attic) as the cluster binary cache
+(SQLite + local storage under `/var/lib/atticd`, persisted through
+`my.nixos.impermanence`). The consumer supplies `environmentFile` with the
+Attic JWT signing key, and sets `publicKey` after the one-time
+`attic cache create` bootstrap. The module uses a static `atticd` user, sets
+a 0700 state directory, and never opens a LAN/WAN firewall port; the tailnet
+module's trusted `tailscale0` interface is the access boundary.
+
+Clients on NixOS and Darwin discover enabled Attic hosts through
+`my.nixos.atticClient` / `my.darwin.atticClient` (`my.lib.queryAtticServers`),
+which default to enabled and prepend the cache URL to `nix.settings.substituters`
+while adding its public key to `extra-trusted-public-keys`. Caches with an
+empty `publicKey` are ignored until bootstrap finishes.
+
+`my.nixos.atticClient.watchStore` adds a system service that runs
+`attic watch-store <cache> --ignore-upstream-cache-filter` as root and pushes
+every new `/nix/store` path (local builds and substituted paths) to the
+discovered cache. It needs a `pushTokenFile` supplied by the consumer. Attic
+is not a pull-through proxy: the first fetch of a path still uses the upstream
+cache, and later hosts use Attic after watch-store uploads it.
+
 ## Build machines
 
 Builders declare themselves on their own host configurations; there is no

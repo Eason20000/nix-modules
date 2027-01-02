@@ -11,5 +11,6 @@
     ./headless.nix
     ./tailnet.nix
     ./build-machine.nix
+    ./attic-client.nix
   ];
 }

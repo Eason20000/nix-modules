@@ -9,7 +9,9 @@ the flake outputs `nixosModules`, `darwinModules`, and `homeModules` (plus the
 ```
 flake.nix                 ← outputs, inputs, formatter
 lib/                      ← my.lib helpers; imported by all module outputs
-common/nix-substituters.nix
+common/nix-substituters.nix ← generic system substituters; imported by both
+                            NixOS and Darwin base modules (single source,
+                            keep it there — do not duplicate per platform)
 modules/common/           ← shared home-manager wiring
 modules/nixos/            ← NixOS modules under options.my.nixos.*
 modules/darwin/           ← nix-darwin modules under options.my.darwin.*
@@ -133,6 +135,13 @@ non-central declaration model: builder hosts declare their own role and
   host's sshd (`builder.sshUser`); the optional `hostName`, `port`, `sshUser`,
   and `publicHostKey` fields override the transport for a separate endpoint
   (such as a VM SSH port) without changing `builder`.
+- `my.nixos.attic` declares the cluster Attic binary cache server role and
+  `atticClient` (NixOS/Darwin) discovers it through `my.lib.queryAtticServers`.
+  Keep secrets out of this public repo: the JWT environment file, push token
+  file and post-bootstrap cache `publicKey` come from the consumer. The
+  NixOS client's `watchStore` runs `attic watch-store` as root with
+  `--ignore-upstream-cache-filter` so both local builds and upstream
+  substitutes are archived. Attic has no pull-through proxy.
 - Set `nix.settings.builders-use-substitutes = true` on clients and keep the
   builder ssh key and host key check enabled. The Darwin `nix-builder` user
   needs an explicit `uid`, a real shell (for example `/bin/zsh` so Nix's PATH
