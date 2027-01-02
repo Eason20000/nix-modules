@@ -114,6 +114,12 @@ which default to enabled and prepend the cache URL to `nix.settings.substituters
 while adding its public key to `extra-trusted-public-keys`. Caches with an
 empty `publicKey` are ignored until bootstrap finishes.
 
+`my.nixos.comin` is a thin wrapper over upstream comin (`services.comin`):
+the consumer declares the Forgejo remote URL, branch and a read-only
+`accessTokenPath` (for example a SOPS secret); comin polls the remote and
+deploys `nixosConfigurations.<hostname>` with the configured operation
+(`switch` by default, finite `buildAttemptsLimit`).
+
 `my.nixos.atticClient.watchStore` adds a systemd service and
 `my.darwin.atticClient.watchStore` adds a launchd daemon that run
 `attic watch-store <cache> --ignore-upstream-cache-filter` as root and push

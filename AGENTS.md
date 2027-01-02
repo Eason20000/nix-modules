@@ -147,6 +147,9 @@ non-central declaration model: builder hosts declare their own role and
   headscale `ExecStartPre` (static-only is valid then), after `tailscaled`,
   and on a timer; keep the output sorted and stable so the file hash does
   not churn.
+- `my.nixos.comin` wraps upstream comin for GitOps deploys: consumers supply
+  the remote URL and a read-only token file (SOPS); keep the default finite
+  `buildAttemptsLimit` so a broken commit cannot retry forever.
 - `my.nixos.attic` declares the cluster Attic binary cache server role and
   `atticClient` (NixOS/Darwin) discovers it through `my.lib.queryAtticServers`.
   Keep secrets out of this public repo: the JWT environment file, push token

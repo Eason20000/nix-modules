@@ -59,6 +59,11 @@
       url = "github:Eason20000/denial?ref=nix";
       inputs.nixpkgsUnstable.follows = "nixpkgs";
     };
+
+    comin = {
+      url = "github:nlewo/comin";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
