@@ -67,6 +67,34 @@ The consuming host must set the required `my.nixos.base` options and connect any
 secret files itself. For example, `my.nixos.buildMachine.sshKeyFile` is a path
 supplied by the consumer.
 
+Both base modules import `common/nix-substituters.nix`, the single source for
+the generic system-level substituter defaults (`cache.nixos.org` +
+`nix-community.cachix.org`). Consumers add private caches at system level via
+`nix.settings.extra-substituters` / `extra-trusted-public-keys`; a flake's
+`nixConfig` alone does not reach `nixos-rebuild`/`darwin-rebuild` runs that do
+not accept the flake config.
+
+## Cluster binary cache (ncps)
+
+`my.nixos.ncps` is a server role, declared on one NixOS host, that runs
+[`ncps`](https://github.com/kalbasit/ncps) as a pull-through proxy and writable
+binary cache (SQLite + local storage under `dataDir`, created and persisted
+automatically). Required consumer inputs are `publicKey` and `secretKeyPath`
+(for example a SOPS secret path) plus `upstreams`; the default upstream is
+`cache.nixos.org`. The module signs narinfos (`signNarinfo`), accepts uploads
+under `/upload` (`allowPut`), disables anonymous analytics, and creates the
+`db/` and `tmp/` directories the upstream module's namespace setup requires.
+
+Like the build-machine and edge roles, the server declares itself and clients
+discover it: `my.nixos.cacheClient` (and `my.darwin.cacheClient`) default to
+enabled and prepend every host with `my.nixos.ncps.enable` to
+`nix.settings.substituters` in declaration order, adding its public key to
+`extra-trusted-public-keys`. With no cache host enabled they change nothing.
+Uploads (`nix copy --to`) must use the server's `uploadUrl`
+(`http://HOST:PORT/upload`); the bare endpoint answers PUT with HTTP 405.
+The cache is expected to be reachable only through the tailnet, whose module
+marks `tailscale0` trusted; the ncps module opens no LAN/WAN firewall port.
+
 ## Build machines
 
 Builders declare themselves on their own host configurations; there is no

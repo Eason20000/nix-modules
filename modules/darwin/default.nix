@@ -11,5 +11,6 @@
     ./headless.nix
     ./tailnet.nix
     ./build-machine.nix
+    ./cache-client.nix
   ];
 }
