@@ -96,6 +96,7 @@ rec {
       inherit (h.config.my.nixos.attic)
         endpoint
         cacheName
+        publicKey
         ;
       url = h.config.my.nixos.attic.cacheUrl;
     }) servers;
