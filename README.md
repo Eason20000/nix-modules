@@ -518,7 +518,14 @@ Organizer MR !5; App Grid Wizard issue #16); drop the overrides once nixpkgs
 ships 51-capable versions. `native-window-placement` is enabled with the
 package overlay's !355 rewrite patch (see
 `pkgs/native-window-placement-355.patch`); drop it once nixpkgs ships the
-upstream rewrite.
+upstream rewrite. `clipboard-indicator` replaces `clipboard-history`: the
+latter only records text (upstream is in maintenance mode, replaced by
+Ringboard), while Clipboard Indicator also caches images with previews. Its
+history is deliberately not persisted, so it clears on reboot.
+`rounded-window-corners-native` (packaged in `pkgs/`, not yet in nixpkgs)
+rounds non-libadwaita windows to match libadwaita corners/outline/shadow;
+`sharp-windows = true` keeps them sharp at fractional scales and in the
+overview. `blur-my-shell` blurs the panel, dash/overview, menus and windows.
 `workstation.nix` is imported only for `desktop` form for heavy
 creation/gaming/Windows packages (its x86-only pieces are filtered by host
 platform); `phosh.nix` persists Epiphany/Evolution data plus Stevia's

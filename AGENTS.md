@@ -354,7 +354,17 @@ pending (Top Bar Organizer MR !5; App Grid Wizard issue #16); drop the
 overrides once nixpkgs ships 51-capable versions. `native-window-placement` is
 enabled with the package overlay's !355 rewrite patch (see
 `pkgs/native-window-placement-355.patch`); drop it once nixpkgs ships the
-upstream rewrite.
+upstream rewrite. `clipboard-indicator` replaced `clipboard-history` (which
+only records text; upstream is in maintenance mode for Ringboard):
+Clipboard Indicator also caches images with previews from its panel menu,
+and its history under `~/.cache/clipboard-indicator@tudmotu.com/` is
+deliberately not persisted, so it clears on reboot; do not run two clipboard
+extensions at once. `rounded-window-corners-native` is packaged in `pkgs/`
+(not yet in nixpkgs) and rounds non-libadwaita windows to libadwaita
+corners/outline/shadow, with `sharp-windows = true` for fractional scales
+and the overview. `blur-my-shell` blurs the panel, dash/overview, menus and
+windows; it touches the same window actors as the rounded-corners effect,
+so change one at a time when debugging visuals.
 `workstation.nix` (with OBS merged in) stays desktop-only for heavy
 creation/gaming/Windows packages; its x86-only packages are guarded by
 `stdenv.hostPlatform.isx86_64`, so an aarch64 desktop form still evaluates

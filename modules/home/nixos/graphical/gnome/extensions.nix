@@ -24,10 +24,11 @@ let
   extensionsList = with pkgs.gnomeExtensions; [
     appindicator
     caffeine
+    blur-my-shell
     dash-to-dock
     desktop-lyric
     removable-drive-menu
-    clipboard-history
+    clipboard-indicator
     system-monitor
     windownavigator
     power-off-options
@@ -39,6 +40,7 @@ let
     alphabetical-app-grid
     just-perfection
     (allowGnome51 top-bar-organizer)
+    rounded-window-corners-native
   ];
 
 in
@@ -99,6 +101,10 @@ in
       show-settings = false;
     };
 
+    "org/gnome/shell/extensions/rounded-window-corners-native" = {
+      sharp-windows = true;
+    };
+
     "org/gnome/shell/extensions/top-bar-organizer" = {
       left-box-order = [
         "activities"
@@ -108,7 +114,7 @@ in
       center-box-order = [ ];
       right-box-order = [
         "drive-menu"
-        "Clipboard History Indicator"
+        "clipboardIndicator"
         "keyboard"
         "screenRecording"
         "screenSharing"

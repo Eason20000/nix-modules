@@ -24,6 +24,9 @@ in
             ./native-window-placement-355.patch
           ];
         });
+
+        # Not packaged in nixpkgs yet; drop once upstream packaging lands.
+        rounded-window-corners-native = final.callPackage ./rounded-window-corners-native.nix { };
       };
 
       system-status = final.callPackage ./system-status.nix { };
