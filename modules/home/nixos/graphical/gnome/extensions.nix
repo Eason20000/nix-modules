@@ -190,7 +190,18 @@ let
     };
   };
 
-  blurVariant = v: toString (lib.gvariant.mkVariant v);
+  blurVariant =
+    v:
+    toString (
+      lib.gvariant.mkVariant (
+        if builtins.isInt v then
+          lib.gvariant.mkInt32 v
+        else if builtins.isFloat v then
+          lib.gvariant.mkDouble v
+        else
+          v
+      )
+    );
   blurParamValue =
     v:
     if builtins.isList v then
