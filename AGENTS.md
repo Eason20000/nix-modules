@@ -34,9 +34,11 @@ A module's `config` block reads options via `config.my.*`, not the `my` argument
 keep the public surface small. `darwin/tailnet.nix` is the nix-darwin
 counterpart of `tailnet.nix`:
 
-- No domains, addresses, usernames, ports, or private tag values are hardcoded.
-  The consumer supplies `loginServer`, `authKeyFile`, the ACME provider, and the
-  policy file. Nodes register untagged and are owned by the preauth key's user;
+- No domains, addresses, usernames, ports, private tag values, or Wi-Fi PSKs
+  are hardcoded. The consumer supplies `loginServer`, `authKeyFile`, the ACME
+  provider, the policy file, and the PSK environment file referenced by the
+  `my.nixos.net` wireless profile (`psk = $<pskEnv>`, substituted by
+  `ensureProfiles.environmentFiles`). Nodes register untagged and are owned by the preauth key's user;
   do not require tags on preauth keys. Both tailnet modules and
   `my.nixos.impermanence` stay opt-in (`enable = false` by default).
   `my.darwin.homebrew.user` defaults to `system.primaryUser` when set; keep that
@@ -71,6 +73,13 @@ counterpart of `tailnet.nix`:
 - `lan-gateway.nix` is enable-only; routes come from the consumer through the
   internal `routes` option. It advertises individual `/32`s and must not
   advertise a whole LAN by default.
+- `net.nix` writes the static profile through `ensureProfiles`; `wireless`
+  switches it to `802-11-wireless` and keeps the PSK out of the store by
+  referencing `$<pskEnv>` in `psk`, supplied by the consumer's
+  `ensureProfiles.environmentFiles`. `routeMetric` and `mtu` are optional.
+- `rdu.nix` owns the initrd link; its `interface`/`address`/`gateway`/`dns`
+  default to `my.nixos.net` but must remain overridable so stage 2 and initrd
+  can use different interfaces.
 - `my.lib.mkHeadscalePolicy` must always emit `grants` (empty means deny all;
   omitted means allow all). Keep that distinction when changing the helper.
 

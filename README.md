@@ -145,12 +145,20 @@ generated policy file.
   module is enabled by setting `address`; `interface` and `gateway` are then
   required. `dns` defaults to the gateway. NetworkManager owns the link, so the
   module disables auto-default on the interface and writes a `static-ipv4`
-  profile.
+  profile. `routeMetric` and `mtu` optionally pin `ipv4.route-metric` and the
+  interface MTU (access points sometimes hand out a bogus DHCP MTU). Setting
+  `wireless.ssid` turns the profile into an `802-11-wireless` WPA-PSK
+  connection; the PSK is referenced as `$<pskEnv>` (default `WIFI_PSK`) and must
+  be supplied through `networking.networkmanager.ensureProfiles.environmentFiles`
+  so it never enters the store.
 - `my.nixos.rdu` unlocks a disk remotely from the initrd. It brings the link up
-  with systemd-networkd (DHCP when `my.nixos.net.address` is unset, otherwise
-  the static address from `my.nixos.net`) and starts initrd sshd on the fixed
-  port `2222`. The primary user's keys are wrapped with
-  `command="systemctl default"` so a session only continues the boot.
+  with systemd-networkd (DHCP when `address` is unset, otherwise the static
+  address) and starts initrd sshd on the fixed port `2222`. Its `interface`,
+  `address`, `gateway`, and `dns` options default to `my.nixos.net` but can be
+  set independently, so stage 2 can move the static address to another NIC
+  (e.g. wireless) while initrd RDU stays on the wired NIC. The primary user's
+  keys are wrapped with `command="systemctl default"` so a session only
+  continues the boot.
 - `my.nixos.tailnet` runs the Tailscale client against a self-hosted control
   server (`loginServer`) and registers with an `authKeyFile`. Nodes register
   untagged and are owned by the preauth key's user. The module accepts subnet
