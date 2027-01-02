@@ -56,7 +56,7 @@
     # nixpkgs and does not support the unstable Flutter API. The unstable
     # validation set follows the host nixpkgs instead.
     denial = {
-      url = "github:denialwm/denial?ref=v0.7.15";
+      url = "github:Eason20000/denial?ref=nix";
       inputs.nixpkgsUnstable.follows = "nixpkgs";
     };
   };
