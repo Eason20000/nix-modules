@@ -21,6 +21,236 @@ let
       '';
     });
 
+  # blur-my-shell's `pipelines` key is a{sa{sv}}, which the home-manager
+  # gvariant constructors cannot build from a plain attrset (mkValue returns
+  # null for dicts). Render the GVariant text directly instead: entries as
+  # {'key', {...}} tuples in an @a{sa{sv}} array, inner dicts in sugar form,
+  # each leaf value a lib.gvariant.mkVariant. Verified to parse as a{sa{sv}}
+  # with GLib.Variant.parse.
+  blurPipelines = {
+    pipeline_default = {
+      name = "Default";
+      effects = [
+        {
+          type = "dual_kawase_blur";
+          id = "effect_000000000000";
+          params = {
+            unscaled_radius = 30;
+            brightness = 0.6;
+          };
+        }
+      ];
+    };
+    pipeline_default_light = {
+      name = "Default (Light mode)";
+      effects = [
+        {
+          type = "dual_kawase_blur";
+          id = "effect_default_light_blur";
+          params = {
+            unscaled_radius = 30;
+            brightness = 1;
+          };
+        }
+        {
+          type = "color";
+          id = "effect_default_light_color";
+          params = {
+            color = [
+              1.0
+              1.0
+              1.0
+              0.5
+            ];
+            blend_mode = 3;
+          };
+        }
+      ];
+    };
+    pipeline_liquid_glass = {
+      name = "Liquid Glass";
+      effects = [
+        {
+          type = "luminosity";
+          id = "effect_liquid_glass_luminosity";
+          params = {
+            saturation_multiplicator = 1.1;
+          };
+        }
+        {
+          type = "refraction";
+          id = "effect_liquid_glass_refraction";
+          params = {
+            tint = 0;
+          };
+        }
+        {
+          type = "noise";
+          id = "effect_liquid_glass_noise";
+          params = {
+            noise = 0.1;
+          };
+        }
+      ];
+    };
+    pipeline_vapor_glass = {
+      name = "Vapor Glass";
+      effects = [
+        {
+          type = "luminosity";
+          id = "effect_vapor_glass_luminosity";
+          params = {
+            saturation_multiplicator = 1.1;
+          };
+        }
+        {
+          type = "wave";
+          id = "effect_vapor_glass_wave";
+        }
+        {
+          type = "refraction";
+          id = "effect_vapor_glass_refraction";
+          params = {
+            tint = 0;
+          };
+        }
+        {
+          type = "noise";
+          id = "effect_vapor_glass_noise";
+          params = {
+            noise = 0.1;
+          };
+        }
+      ];
+    };
+    pipeline_classic_light_background = {
+      name = "Classic Light Background";
+      effects = [
+        {
+          type = "dual_kawase_blur";
+          id = "effect_classic_light_blur";
+          params = {
+            unscaled_radius = 30;
+            brightness = 0.6;
+          };
+        }
+        {
+          type = "color";
+          id = "effect_classic_light_color";
+          params = {
+            color = [
+              1.0
+              1.0
+              1.0
+              0.25
+            ];
+            blend_mode = 17;
+          };
+        }
+      ];
+    };
+    pipeline_classic_dark_background = {
+      name = "Classic Dark Background";
+      effects = [
+        {
+          type = "dual_kawase_blur";
+          id = "effect_classic_dark_blur";
+          params = {
+            unscaled_radius = 30;
+            brightness = 0.6;
+          };
+        }
+        {
+          type = "color";
+          id = "effect_classic_dark_color";
+          params = {
+            color = [
+              0.4
+              0.4
+              0.4
+              0.35
+            ];
+            blend_mode = 17;
+          };
+        }
+      ];
+    };
+    "pipeline_b3f96c26-d687-4e90-bc6d-3f13d9176524" = {
+      name = "Wallpaper";
+      effects = [
+        {
+          type = "dual_kawase_blur";
+          id = "effect_4c164764-752a-4bd3-9abb-af29934cf64c";
+          params = {
+            unscaled_radius = 100;
+            brightness = 0.4;
+          };
+        }
+      ];
+    };
+  };
+
+  blurVariant = v: toString (lib.gvariant.mkVariant v);
+  blurParamValue =
+    v:
+    if builtins.isList v then
+      "@v <(" + lib.concatMapStringsSep ", " toString v + ")>"
+    else
+      blurVariant v;
+  blurDict = entries: "{" + lib.concatMapStringsSep ", " (e: "'${e.name}': ${e.value}") entries + "}";
+  blurEffect =
+    e:
+    blurDict (
+      [
+        {
+          name = "type";
+          value = blurVariant e.type;
+        }
+        {
+          name = "id";
+          value = blurVariant e.id;
+        }
+      ]
+      ++ lib.optional (e ? params) {
+        name = "params";
+        value =
+          "@v <"
+          + blurDict (
+            map (k: {
+              name = k;
+              value = blurParamValue e.params.${k};
+            }) (lib.attrNames e.params)
+          )
+          + ">";
+      }
+    );
+  blurPipeline =
+    p:
+    blurDict [
+      {
+        name = "name";
+        value = blurVariant p.name;
+      }
+      {
+        name = "effects";
+        value = "@v <[" + lib.concatMapStringsSep ", " blurEffect p.effects + "]>";
+      }
+    ];
+  blurPipelinesValue = {
+    _type = "gvariant";
+    type = "a{sa{sv}}";
+    value = map (key: {
+      _type = "gvariant";
+      type = "{sa{sv}}";
+      value = [
+        key
+        (blurPipeline blurPipelines.${key})
+      ];
+      __toString = self: "{'${builtins.head self.value}', ${builtins.elemAt self.value 1}}";
+    }) (lib.attrNames blurPipelines);
+    __toString = self: "@a{sa{sv}} [" + lib.concatMapStringsSep ", " toString self.value + "]";
+  };
+
   extensionsList = with pkgs.gnomeExtensions; [
     appindicator
     caffeine
@@ -110,176 +340,9 @@ in
     };
 
     # The six built-in pipelines mirror the schema defaults; the last one is
-    # a custom strong-blur pipeline for the overview.
+    # a custom strong-blur pipeline for the overview. See blurPipelinesValue.
     "org/gnome/shell/extensions/blur-my-shell" = {
-      pipelines = {
-        pipeline_default = lib.gvariant.mkVariant {
-          name = lib.gvariant.mkVariant "Default";
-          effects = lib.gvariant.mkVariant [
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "dual_kawase_blur";
-              id = lib.gvariant.mkVariant "effect_000000000000";
-              params = lib.gvariant.mkVariant {
-                unscaled_radius = lib.gvariant.mkVariant 30;
-                brightness = lib.gvariant.mkVariant 0.6;
-              };
-            })
-          ];
-        };
-        pipeline_default_light = lib.gvariant.mkVariant {
-          name = lib.gvariant.mkVariant "Default (Light mode)";
-          effects = lib.gvariant.mkVariant [
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "dual_kawase_blur";
-              id = lib.gvariant.mkVariant "effect_default_light_blur";
-              params = lib.gvariant.mkVariant {
-                unscaled_radius = lib.gvariant.mkVariant 30;
-                brightness = lib.gvariant.mkVariant 1;
-              };
-            })
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "color";
-              id = lib.gvariant.mkVariant "effect_default_light_color";
-              params = lib.gvariant.mkVariant {
-                color = lib.gvariant.mkVariant (
-                  lib.gvariant.mkTuple [
-                    1.0
-                    1.0
-                    1.0
-                    0.5
-                  ]
-                );
-                blend_mode = lib.gvariant.mkVariant 3;
-              };
-            })
-          ];
-        };
-        pipeline_liquid_glass = lib.gvariant.mkVariant {
-          name = lib.gvariant.mkVariant "Liquid Glass";
-          effects = lib.gvariant.mkVariant [
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "luminosity";
-              id = lib.gvariant.mkVariant "effect_liquid_glass_luminosity";
-              params = lib.gvariant.mkVariant {
-                saturation_multiplicator = lib.gvariant.mkVariant 1.1;
-              };
-            })
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "refraction";
-              id = lib.gvariant.mkVariant "effect_liquid_glass_refraction";
-              params = lib.gvariant.mkVariant {
-                tint = lib.gvariant.mkVariant 0;
-              };
-            })
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "noise";
-              id = lib.gvariant.mkVariant "effect_liquid_glass_noise";
-              params = lib.gvariant.mkVariant {
-                noise = lib.gvariant.mkVariant 0.1;
-              };
-            })
-          ];
-        };
-        pipeline_vapor_glass = lib.gvariant.mkVariant {
-          name = lib.gvariant.mkVariant "Vapor Glass";
-          effects = lib.gvariant.mkVariant [
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "luminosity";
-              id = lib.gvariant.mkVariant "effect_vapor_glass_luminosity";
-              params = lib.gvariant.mkVariant {
-                saturation_multiplicator = lib.gvariant.mkVariant 1.1;
-              };
-            })
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "wave";
-              id = lib.gvariant.mkVariant "effect_vapor_glass_wave";
-            })
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "refraction";
-              id = lib.gvariant.mkVariant "effect_vapor_glass_refraction";
-              params = lib.gvariant.mkVariant {
-                tint = lib.gvariant.mkVariant 0;
-              };
-            })
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "noise";
-              id = lib.gvariant.mkVariant "effect_vapor_glass_noise";
-              params = lib.gvariant.mkVariant {
-                noise = lib.gvariant.mkVariant 0.1;
-              };
-            })
-          ];
-        };
-        pipeline_classic_light_background = lib.gvariant.mkVariant {
-          name = lib.gvariant.mkVariant "Classic Light Background";
-          effects = lib.gvariant.mkVariant [
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "dual_kawase_blur";
-              id = lib.gvariant.mkVariant "effect_classic_light_blur";
-              params = lib.gvariant.mkVariant {
-                unscaled_radius = lib.gvariant.mkVariant 30;
-                brightness = lib.gvariant.mkVariant 0.6;
-              };
-            })
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "color";
-              id = lib.gvariant.mkVariant "effect_classic_light_color";
-              params = lib.gvariant.mkVariant {
-                color = lib.gvariant.mkVariant (
-                  lib.gvariant.mkTuple [
-                    1.0
-                    1.0
-                    1.0
-                    0.25
-                  ]
-                );
-                blend_mode = lib.gvariant.mkVariant 17;
-              };
-            })
-          ];
-        };
-        pipeline_classic_dark_background = lib.gvariant.mkVariant {
-          name = lib.gvariant.mkVariant "Classic Dark Background";
-          effects = lib.gvariant.mkVariant [
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "dual_kawase_blur";
-              id = lib.gvariant.mkVariant "effect_classic_dark_blur";
-              params = lib.gvariant.mkVariant {
-                unscaled_radius = lib.gvariant.mkVariant 30;
-                brightness = lib.gvariant.mkVariant 0.6;
-              };
-            })
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "color";
-              id = lib.gvariant.mkVariant "effect_classic_dark_color";
-              params = lib.gvariant.mkVariant {
-                color = lib.gvariant.mkVariant (
-                  lib.gvariant.mkTuple [
-                    0.4
-                    0.4
-                    0.4
-                    0.35
-                  ]
-                );
-                blend_mode = lib.gvariant.mkVariant 17;
-              };
-            })
-          ];
-        };
-        "pipeline_b3f96c26-d687-4e90-bc6d-3f13d9176524" = lib.gvariant.mkVariant {
-          name = lib.gvariant.mkVariant "Wallpaper";
-          effects = lib.gvariant.mkVariant [
-            (lib.gvariant.mkVariant {
-              type = lib.gvariant.mkVariant "dual_kawase_blur";
-              id = lib.gvariant.mkVariant "effect_4c164764-752a-4bd3-9abb-af29934cf64c";
-              params = lib.gvariant.mkVariant {
-                unscaled_radius = lib.gvariant.mkVariant 100;
-                brightness = lib.gvariant.mkVariant 0.4;
-              };
-            })
-          ];
-        };
-      };
+      pipelines = blurPipelinesValue;
     };
 
     "org/gnome/shell/extensions/blur-my-shell/overview" = {
