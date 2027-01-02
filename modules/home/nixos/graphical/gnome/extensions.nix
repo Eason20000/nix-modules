@@ -105,6 +105,10 @@ in
       sharp-windows = true;
     };
 
+    "org/gnome/shell/extensions/blur-my-shell/panel" = {
+      override-background-dynamically = true;
+    };
+
     "org/gnome/shell/extensions/top-bar-organizer" = {
       left-box-order = [
         "activities"
