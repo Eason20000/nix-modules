@@ -9,9 +9,7 @@ the flake outputs `nixosModules`, `darwinModules`, and `homeModules` (plus the
 ```
 flake.nix                 ← outputs, inputs, formatter
 lib/                      ← my.lib helpers; imported by all module outputs
-common/nix-substituters.nix ← generic system substituters; imported by both
-                            NixOS and Darwin base modules (single source,
-                            keep it there — do not duplicate per platform)
+common/nix-substituters.nix
 modules/common/           ← shared home-manager wiring
 modules/nixos/            ← NixOS modules under options.my.nixos.*
 modules/darwin/           ← nix-darwin modules under options.my.darwin.*
@@ -135,15 +133,6 @@ non-central declaration model: builder hosts declare their own role and
   host's sshd (`builder.sshUser`); the optional `hostName`, `port`, `sshUser`,
   and `publicHostKey` fields override the transport for a separate endpoint
   (such as a VM SSH port) without changing `builder`.
-- `my.nixos.ncps` declares the cluster binary cache server role; clients on
-  both NixOS and Darwin discover it through `my.nixos.cacheClient` /
-  `my.darwin.cacheClient` (`my.lib.queryNcpsServers`), which default to
-  enabled and prepend the discovered endpoint to `nix.settings.substituters`.
-  Keep consumer secrets out of this public repo: `publicKey`, `secretKeyPath`,
-  upstream lists and persistence choices come from the consumer host. ncps
-  serves PUT uploads only under `/upload`; copies to the bare endpoint get
-  HTTP 405. The module creates `db/` and `tmp/` via tmpfiles because the
-  upstream module puts `tempPath` into `ReadWritePaths` without creating it.
 - Set `nix.settings.builders-use-substitutes = true` on clients and keep the
   builder ssh key and host key check enabled. The Darwin `nix-builder` user
   needs an explicit `uid`, a real shell (for example `/bin/zsh` so Nix's PATH

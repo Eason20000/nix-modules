@@ -81,21 +81,6 @@ rec {
     in
     fromNixos ++ fromDarwin;
 
-  # Collect every cluster binary cache published by a NixOS host with
-  # my.nixos.ncps.enable. Each entry is `{ url; publicKey; }`, ready for
-  # nix.settings.substituters/trusted-public-keys; the cache server is
-  # declared on one host (like the edge role) and clients discover it.
-  queryNcpsServers =
-    inputs:
-    let
-      nixos = inputs.self.nixosConfigurations or { };
-      servers = lib.filterAttrs (_: h: h.config.my.nixos.ncps.enable or false) nixos;
-    in
-    lib.mapAttrsToList (_: h: {
-      url = h.config.my.nixos.ncps.endpoint;
-      publicKey = h.config.my.nixos.ncps.publicKey;
-    }) servers;
-
   # LAN address of a NixOS host without the CIDR suffix, or null when
   # my.nixos.net.address is unset.
   lanAddress =
