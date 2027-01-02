@@ -247,10 +247,7 @@ let
         # Effects elements must be variants (<{...}>), not bare dicts: the
         # extension calls deep_unpack() on each element and rejects the whole
         # pipelines setting (falling back to schema defaults) otherwise.
-        value =
-          "@v <["
-          + lib.concatMapStringsSep ", " (e: "<" + blurEffect e + ">") p.effects
-          + "]>"
+        value = "@v <[" + lib.concatMapStringsSep ", " (e: "<" + blurEffect e + ">") p.effects + "]>";
       }
     ];
   blurPipelinesValue = {
