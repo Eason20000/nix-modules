@@ -1,11 +1,27 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 
 let
   cfg = config.my.nixos.tailnet;
+
+  localRouteRulesScript = pkgs.writeShellScript "tailnet-local-route-rules" (
+    lib.concatStringsSep "\n" (
+      lib.imap1 (
+        i: cidr:
+        let
+          priority = toString (2499 + i);
+        in
+        ''
+          ${pkgs.iproute2}/bin/ip rule del priority ${priority} to ${cidr} lookup main suppress_prefixlength 0 2>/dev/null || true
+          ${pkgs.iproute2}/bin/ip rule add priority ${priority} to ${cidr} lookup main suppress_prefixlength 0
+        ''
+      ) cfg.localSubnets
+    )
+  );
 
   # Both `up` and `set` need it: `tailscale up --reset` clears RouteAll, so a
   # re-registration by tailscaled-autoconnect would otherwise leave the node
@@ -46,6 +62,20 @@ in
       '';
     };
 
+    localSubnets = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "192.168.51.0/24" ];
+      description = ''
+        Destination CIDRs for which a priority-2500 IP rule looks up the main
+        routing table while ignoring its default route. Linux Tailscale
+        installs advertised subnet routes in table 52 ahead of main, so a
+        host on a local LAN would otherwise send local LAN traffic through
+        tailscale0. A connected LAN route in main wins when the host is on
+        that subnet; off-LAN hosts fall through to Tailscale's table 52.
+      '';
+    };
+
     # Internal plumbing. Set by my.nixos.lanGateway; not part of the host API.
     acceptRoutes = lib.mkOption {
       type = lib.types.bool;
@@ -76,37 +106,54 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = cfg.authKeyFile != null;
-        message = "my.nixos.tailnet.authKeyFile must be set for declarative registration.";
-      }
-    ];
+  config = lib.mkMerge [
+    (lib.mkIf cfg.enable {
+      assertions = [
+        {
+          assertion = cfg.authKeyFile != null;
+          message = "my.nixos.tailnet.authKeyFile must be set for declarative registration.";
+        }
+      ];
 
-    # The tailnet is the trust boundary. Services may keep listening on
-    # 0.0.0.0; the host firewall only accepts tailnet traffic, and the
-    # Headscale policy decides which ports are reachable.
-    networking.firewall.trustedInterfaces = lib.mkAfter [ "tailscale0" ];
+      # The tailnet is the trust boundary. Services may keep listening on
+      # 0.0.0.0; the host firewall only accepts tailnet traffic, and the
+      # Headscale policy decides which ports are reachable.
+      networking.firewall.trustedInterfaces = lib.mkAfter [ "tailscale0" ];
 
-    services.tailscale = {
-      enable = true;
-      authKeyFile = cfg.authKeyFile;
-      useRoutingFeatures = cfg.useRoutingFeatures;
-      openFirewall = cfg.openFirewall;
-      extraUpFlags = upFlags;
-      extraSetFlags = setFlags;
-    };
+      services.tailscale = {
+        enable = true;
+        authKeyFile = cfg.authKeyFile;
+        useRoutingFeatures = cfg.useRoutingFeatures;
+        openFirewall = cfg.openFirewall;
+        extraUpFlags = upFlags;
+        extraSetFlags = setFlags;
+      };
 
-    # tailscaled derives the node identity from its machine key, stored under
-    # /var/lib/tailscale. An impermanent host recreates that directory on every
-    # boot, so Headscale would see a brand-new node (new ID and tailnet address)
-    # after each reboot. Persist it like the Headscale state.
-    my.nixos.impermanence.extraDirectories = [
-      {
-        directory = "/var/lib/tailscale";
-        mode = "0700";
-      }
-    ];
-  };
+      # tailscaled derives the node identity from its machine key, stored under
+      # /var/lib/tailscale. An impermanent host recreates that directory on every
+      # boot, so Headscale would see a brand-new node (new ID and tailnet address)
+      # after each reboot. Persist it like the Headscale state.
+      my.nixos.impermanence.extraDirectories = [
+        {
+          directory = "/var/lib/tailscale";
+          mode = "0700";
+        }
+      ];
+
+    })
+
+    (lib.mkIf (cfg.enable && cfg.localSubnets != [ ]) {
+      systemd.services.tailnet-local-route-priority = {
+        description = "Prefer local routes over Tailscale routes for local subnets";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "local-fs.target" ];
+        before = [ "tailscaled.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = localRouteRulesScript;
+        };
+      };
+    })
+  ];
 }
