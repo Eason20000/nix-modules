@@ -139,9 +139,10 @@ non-central declaration model: builder hosts declare their own role and
   `atticClient` (NixOS/Darwin) discovers it through `my.lib.queryAtticServers`.
   Keep secrets out of this public repo: the JWT environment file, push token
   file and post-bootstrap cache `publicKey` come from the consumer. The
-  NixOS client's `watchStore` runs `attic watch-store` as root with
+  NixOS/Darwin client's `watchStore` runs `attic watch-store` as root with
   `--ignore-upstream-cache-filter` so both local builds and upstream
-  substitutes are archived. Attic has no pull-through proxy.
+  substitutes are archived (systemd on NixOS, launchd on Darwin). Attic has
+  no pull-through proxy.
 - Set `nix.settings.builders-use-substitutes = true` on clients and keep the
   builder ssh key and host key check enabled. The Darwin `nix-builder` user
   needs an explicit `uid`, a real shell (for example `/bin/zsh` so Nix's PATH

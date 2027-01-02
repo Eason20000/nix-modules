@@ -91,10 +91,11 @@ which default to enabled and prepend the cache URL to `nix.settings.substituters
 while adding its public key to `extra-trusted-public-keys`. Caches with an
 empty `publicKey` are ignored until bootstrap finishes.
 
-`my.nixos.atticClient.watchStore` adds a system service that runs
-`attic watch-store <cache> --ignore-upstream-cache-filter` as root and pushes
+`my.nixos.atticClient.watchStore` adds a systemd service and
+`my.darwin.atticClient.watchStore` adds a launchd daemon that run
+`attic watch-store <cache> --ignore-upstream-cache-filter` as root and push
 every new `/nix/store` path (local builds and substituted paths) to the
-discovered cache. It needs a `pushTokenFile` supplied by the consumer. Attic
+discovered cache. They need a `pushTokenFile` supplied by the consumer. Attic
 is not a pull-through proxy: the first fetch of a path still uses the upstream
 cache, and later hosts use Attic after watch-store uploads it.
 
