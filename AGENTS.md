@@ -9,7 +9,9 @@ the flake outputs `nixosModules`, `darwinModules`, and `homeModules` (plus the
 ```
 flake.nix                 ← outputs, inputs, formatter
 lib/                      ← my.lib helpers; imported by all module outputs
-common/nix-substituters.nix
+common/nix-substituters.nix ← generic system substituters; imported by both
+                            NixOS and Darwin base modules (single source,
+                            keep it there — do not duplicate per platform)
 modules/common/           ← shared home-manager wiring
 modules/nixos/            ← NixOS modules under options.my.nixos.*
 modules/darwin/           ← nix-darwin modules under options.my.darwin.*

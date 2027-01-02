@@ -67,6 +67,13 @@ The consuming host must set the required `my.nixos.base` options and connect any
 secret files itself. For example, `my.nixos.buildMachine.sshKeyFile` is a path
 supplied by the consumer.
 
+Both the NixOS and Darwin base modules import `common/nix-substituters.nix`,
+the single source for the generic system-level substituter defaults
+(`cache.nixos.org` plus `nix-community.cachix.org`). Consumers add private
+caches themselves at system level via `nix.settings.extra-substituters` /
+`extra-trusted-public-keys`; a flake's `nixConfig` alone does not reach
+`nixos-rebuild`/`darwin-rebuild` runs that do not accept the flake config.
+
 ## Build machines
 
 Builders declare themselves on their own host configurations; there is no
